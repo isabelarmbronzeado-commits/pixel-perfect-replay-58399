@@ -11,3 +11,5 @@
 
 - App shell (sidebar + topbar) lives in src/components/hub/AppShell.tsx and wraps <Outlet /> in __root; module pages are top-level routes. Why: one shared layout for all internal modules.
 - Follow roadmap.md stage order from the user's spec; never show simulated data or integrations as real. Why: spec requires honest "Conexão pendente" states.
+- All app pages live under src/routes/_authenticated/ (no public pages except /auth and /reset-password); public signup is disabled and users are created by an admin. Why: internal invite-only office tool.
+- Roles live in public.user_roles (app_role: admin, advogado) checked via has_role(); the first created user becomes admin by trigger, later ones advogado. Why: avoid privilege escalation and allow future invites.
