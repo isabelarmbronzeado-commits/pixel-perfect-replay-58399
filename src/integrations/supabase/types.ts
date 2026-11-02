@@ -14,6 +14,178 @@ export type Database = {
   }
   public: {
     Tables: {
+      clientes: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          documento: string | null
+          email: string | null
+          endereco: string | null
+          id: string
+          nome: string
+          observacoes: string | null
+          telefone: string | null
+          tipo: Database["public"]["Enums"]["tipo_pessoa"]
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          documento?: string | null
+          email?: string | null
+          endereco?: string | null
+          id?: string
+          nome: string
+          observacoes?: string | null
+          telefone?: string | null
+          tipo?: Database["public"]["Enums"]["tipo_pessoa"]
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          documento?: string | null
+          email?: string | null
+          endereco?: string | null
+          id?: string
+          nome?: string
+          observacoes?: string | null
+          telefone?: string | null
+          tipo?: Database["public"]["Enums"]["tipo_pessoa"]
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      processo_clientes: {
+        Row: {
+          cliente_id: string
+          processo_id: string
+        }
+        Insert: {
+          cliente_id: string
+          processo_id: string
+        }
+        Update: {
+          cliente_id?: string
+          processo_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "processo_clientes_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "processo_clientes_processo_id_fkey"
+            columns: ["processo_id"]
+            isOneToOne: false
+            referencedRelation: "processos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      processo_historico: {
+        Row: {
+          autor_id: string | null
+          created_at: string
+          data: string
+          descricao: string
+          id: string
+          processo_id: string
+        }
+        Insert: {
+          autor_id?: string | null
+          created_at?: string
+          data?: string
+          descricao: string
+          id?: string
+          processo_id: string
+        }
+        Update: {
+          autor_id?: string | null
+          created_at?: string
+          data?: string
+          descricao?: string
+          id?: string
+          processo_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "processo_historico_processo_id_fkey"
+            columns: ["processo_id"]
+            isOneToOne: false
+            referencedRelation: "processos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      processos: {
+        Row: {
+          area: string | null
+          arquivado: boolean
+          created_at: string
+          created_by: string | null
+          data_distribuicao: string | null
+          id: string
+          numero: string | null
+          observacoes: string | null
+          parte_contraria: string | null
+          responsavel_id: string | null
+          status: Database["public"]["Enums"]["status_processo"]
+          titulo: string
+          tribunal: string | null
+          updated_at: string
+          valor_causa: number | null
+          vara: string | null
+        }
+        Insert: {
+          area?: string | null
+          arquivado?: boolean
+          created_at?: string
+          created_by?: string | null
+          data_distribuicao?: string | null
+          id?: string
+          numero?: string | null
+          observacoes?: string | null
+          parte_contraria?: string | null
+          responsavel_id?: string | null
+          status?: Database["public"]["Enums"]["status_processo"]
+          titulo: string
+          tribunal?: string | null
+          updated_at?: string
+          valor_causa?: number | null
+          vara?: string | null
+        }
+        Update: {
+          area?: string | null
+          arquivado?: boolean
+          created_at?: string
+          created_by?: string | null
+          data_distribuicao?: string | null
+          id?: string
+          numero?: string | null
+          observacoes?: string | null
+          parte_contraria?: string | null
+          responsavel_id?: string | null
+          status?: Database["public"]["Enums"]["status_processo"]
+          titulo?: string
+          tribunal?: string | null
+          updated_at?: string
+          valor_causa?: number | null
+          vara?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "processos_responsavel_id_fkey"
+            columns: ["responsavel_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           ativo: boolean
@@ -90,6 +262,13 @@ export type Database = {
     }
     Enums: {
       app_role: "admin" | "advogado"
+      status_processo:
+        | "em_analise"
+        | "em_andamento"
+        | "suspenso"
+        | "concluido"
+        | "encerrado"
+      tipo_pessoa: "PF" | "PJ"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -218,6 +397,14 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "advogado"],
+      status_processo: [
+        "em_analise",
+        "em_andamento",
+        "suspenso",
+        "concluido",
+        "encerrado",
+      ],
+      tipo_pessoa: ["PF", "PJ"],
     },
   },
 } as const

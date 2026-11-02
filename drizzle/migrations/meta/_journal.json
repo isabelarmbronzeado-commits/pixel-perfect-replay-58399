@@ -15,6 +15,13 @@
       "when": 1793651801260,
       "tag": "0001_fix_profiles_policy",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793652757253,
+      "tag": "0002_clientes_processos",
+      "breakpoints": true
     }
   ]
 }
