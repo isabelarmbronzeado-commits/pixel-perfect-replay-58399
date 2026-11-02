@@ -9,91 +9,91 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as AgendaRouteImport } from './routes/agenda'
-import { Route as ArquivadosRouteImport } from './routes/arquivados'
-import { Route as ClientesRouteImport } from './routes/clientes'
-import { Route as ConfiguracoesRouteImport } from './routes/configuracoes'
-import { Route as FinanceiroRouteImport } from './routes/financeiro'
-import { Route as PrazosRouteImport } from './routes/prazos'
-import { Route as ProcessosRouteImport } from './routes/processos'
+import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
+import { Route as AuthenticatedAgendaRouteImport } from './routes/_authenticated/agenda'
+import { Route as AuthenticatedArquivadosRouteImport } from './routes/_authenticated/arquivados'
+import { Route as AuthenticatedClientesRouteImport } from './routes/_authenticated/clientes'
+import { Route as AuthenticatedConfiguracoesRouteImport } from './routes/_authenticated/configuracoes'
+import { Route as AuthenticatedFinanceiroRouteImport } from './routes/_authenticated/financeiro'
+import { Route as AuthenticatedPrazosRouteImport } from './routes/_authenticated/prazos'
+import { Route as AuthenticatedProcessosRouteImport } from './routes/_authenticated/processos'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
+const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
+  id: '/_authenticated/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AgendaRoute = AgendaRouteImport.update({
-  id: '/agenda',
+const AuthenticatedAgendaRoute = AuthenticatedAgendaRouteImport.update({
+  id: '/_authenticated/agenda',
   path: '/agenda',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ArquivadosRoute = ArquivadosRouteImport.update({
-  id: '/arquivados',
+const AuthenticatedArquivadosRoute = AuthenticatedArquivadosRouteImport.update({
+  id: '/_authenticated/arquivados',
   path: '/arquivados',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ClientesRoute = ClientesRouteImport.update({
-  id: '/clientes',
+const AuthenticatedClientesRoute = AuthenticatedClientesRouteImport.update({
+  id: '/_authenticated/clientes',
   path: '/clientes',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ConfiguracoesRoute = ConfiguracoesRouteImport.update({
-  id: '/configuracoes',
-  path: '/configuracoes',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FinanceiroRoute = FinanceiroRouteImport.update({
-  id: '/financeiro',
+const AuthenticatedConfiguracoesRoute =
+  AuthenticatedConfiguracoesRouteImport.update({
+    id: '/_authenticated/configuracoes',
+    path: '/configuracoes',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const AuthenticatedFinanceiroRoute = AuthenticatedFinanceiroRouteImport.update({
+  id: '/_authenticated/financeiro',
   path: '/financeiro',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PrazosRoute = PrazosRouteImport.update({
-  id: '/prazos',
+const AuthenticatedPrazosRoute = AuthenticatedPrazosRouteImport.update({
+  id: '/_authenticated/prazos',
   path: '/prazos',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ProcessosRoute = ProcessosRouteImport.update({
-  id: '/processos',
+const AuthenticatedProcessosRoute = AuthenticatedProcessosRouteImport.update({
+  id: '/_authenticated/processos',
   path: '/processos',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
-  '/agenda': typeof AgendaRoute
-  '/arquivados': typeof ArquivadosRoute
-  '/clientes': typeof ClientesRoute
-  '/configuracoes': typeof ConfiguracoesRoute
-  '/financeiro': typeof FinanceiroRoute
-  '/prazos': typeof PrazosRoute
-  '/processos': typeof ProcessosRoute
+  '/agenda': typeof AuthenticatedAgendaRoute
+  '/arquivados': typeof AuthenticatedArquivadosRoute
+  '/clientes': typeof AuthenticatedClientesRoute
+  '/configuracoes': typeof AuthenticatedConfiguracoesRoute
+  '/financeiro': typeof AuthenticatedFinanceiroRoute
+  '/prazos': typeof AuthenticatedPrazosRoute
+  '/processos': typeof AuthenticatedProcessosRoute
+  '/': typeof AuthenticatedIndexRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
-  '/agenda': typeof AgendaRoute
-  '/arquivados': typeof ArquivadosRoute
-  '/clientes': typeof ClientesRoute
-  '/configuracoes': typeof ConfiguracoesRoute
-  '/financeiro': typeof FinanceiroRoute
-  '/prazos': typeof PrazosRoute
-  '/processos': typeof ProcessosRoute
+  '/agenda': typeof AuthenticatedAgendaRoute
+  '/arquivados': typeof AuthenticatedArquivadosRoute
+  '/clientes': typeof AuthenticatedClientesRoute
+  '/configuracoes': typeof AuthenticatedConfiguracoesRoute
+  '/financeiro': typeof AuthenticatedFinanceiroRoute
+  '/prazos': typeof AuthenticatedPrazosRoute
+  '/processos': typeof AuthenticatedProcessosRoute
+  '/': typeof AuthenticatedIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
-  '/agenda': typeof AgendaRoute
-  '/arquivados': typeof ArquivadosRoute
-  '/clientes': typeof ClientesRoute
-  '/configuracoes': typeof ConfiguracoesRoute
-  '/financeiro': typeof FinanceiroRoute
-  '/prazos': typeof PrazosRoute
-  '/processos': typeof ProcessosRoute
+  '/_authenticated/agenda': typeof AuthenticatedAgendaRoute
+  '/_authenticated/arquivados': typeof AuthenticatedArquivadosRoute
+  '/_authenticated/clientes': typeof AuthenticatedClientesRoute
+  '/_authenticated/configuracoes': typeof AuthenticatedConfiguracoesRoute
+  '/_authenticated/financeiro': typeof AuthenticatedFinanceiroRoute
+  '/_authenticated/prazos': typeof AuthenticatedPrazosRoute
+  '/_authenticated/processos': typeof AuthenticatedProcessosRoute
+  '/_authenticated/': typeof AuthenticatedIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    | '/'
     | '/agenda'
     | '/arquivados'
     | '/clientes'
@@ -101,9 +101,9 @@ export interface FileRouteTypes {
     | '/financeiro'
     | '/prazos'
     | '/processos'
+    | '/'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/'
     | '/agenda'
     | '/arquivados'
     | '/clientes'
@@ -111,99 +111,100 @@ export interface FileRouteTypes {
     | '/financeiro'
     | '/prazos'
     | '/processos'
+    | '/'
   id:
     | '__root__'
-    | '/'
-    | '/agenda'
-    | '/arquivados'
-    | '/clientes'
-    | '/configuracoes'
-    | '/financeiro'
-    | '/prazos'
-    | '/processos'
+    | '/_authenticated/agenda'
+    | '/_authenticated/arquivados'
+    | '/_authenticated/clientes'
+    | '/_authenticated/configuracoes'
+    | '/_authenticated/financeiro'
+    | '/_authenticated/prazos'
+    | '/_authenticated/processos'
+    | '/_authenticated/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
-  AgendaRoute: typeof AgendaRoute
-  ArquivadosRoute: typeof ArquivadosRoute
-  ClientesRoute: typeof ClientesRoute
-  ConfiguracoesRoute: typeof ConfiguracoesRoute
-  FinanceiroRoute: typeof FinanceiroRoute
-  PrazosRoute: typeof PrazosRoute
-  ProcessosRoute: typeof ProcessosRoute
+  AuthenticatedAgendaRoute: typeof AuthenticatedAgendaRoute
+  AuthenticatedArquivadosRoute: typeof AuthenticatedArquivadosRoute
+  AuthenticatedClientesRoute: typeof AuthenticatedClientesRoute
+  AuthenticatedConfiguracoesRoute: typeof AuthenticatedConfiguracoesRoute
+  AuthenticatedFinanceiroRoute: typeof AuthenticatedFinanceiroRoute
+  AuthenticatedPrazosRoute: typeof AuthenticatedPrazosRoute
+  AuthenticatedProcessosRoute: typeof AuthenticatedProcessosRoute
+  AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
+    '/_authenticated/': {
+      id: '/_authenticated/'
       path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+      preLoaderRoute: typeof AuthenticatedIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/agenda': {
-      id: '/agenda'
+    '/_authenticated/agenda': {
+      id: '/_authenticated/agenda'
       path: '/agenda'
       fullPath: '/agenda'
-      preLoaderRoute: typeof AgendaRouteImport
+      preLoaderRoute: typeof AuthenticatedAgendaRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/arquivados': {
-      id: '/arquivados'
+    '/_authenticated/arquivados': {
+      id: '/_authenticated/arquivados'
       path: '/arquivados'
       fullPath: '/arquivados'
-      preLoaderRoute: typeof ArquivadosRouteImport
+      preLoaderRoute: typeof AuthenticatedArquivadosRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/clientes': {
-      id: '/clientes'
+    '/_authenticated/clientes': {
+      id: '/_authenticated/clientes'
       path: '/clientes'
       fullPath: '/clientes'
-      preLoaderRoute: typeof ClientesRouteImport
+      preLoaderRoute: typeof AuthenticatedClientesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/configuracoes': {
-      id: '/configuracoes'
+    '/_authenticated/configuracoes': {
+      id: '/_authenticated/configuracoes'
       path: '/configuracoes'
       fullPath: '/configuracoes'
-      preLoaderRoute: typeof ConfiguracoesRouteImport
+      preLoaderRoute: typeof AuthenticatedConfiguracoesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/financeiro': {
-      id: '/financeiro'
+    '/_authenticated/financeiro': {
+      id: '/_authenticated/financeiro'
       path: '/financeiro'
       fullPath: '/financeiro'
-      preLoaderRoute: typeof FinanceiroRouteImport
+      preLoaderRoute: typeof AuthenticatedFinanceiroRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/prazos': {
-      id: '/prazos'
+    '/_authenticated/prazos': {
+      id: '/_authenticated/prazos'
       path: '/prazos'
       fullPath: '/prazos'
-      preLoaderRoute: typeof PrazosRouteImport
+      preLoaderRoute: typeof AuthenticatedPrazosRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/processos': {
-      id: '/processos'
+    '/_authenticated/processos': {
+      id: '/_authenticated/processos'
       path: '/processos'
       fullPath: '/processos'
-      preLoaderRoute: typeof ProcessosRouteImport
+      preLoaderRoute: typeof AuthenticatedProcessosRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
-  AgendaRoute: AgendaRoute,
-  ArquivadosRoute: ArquivadosRoute,
-  ClientesRoute: ClientesRoute,
-  ConfiguracoesRoute: ConfiguracoesRoute,
-  FinanceiroRoute: FinanceiroRoute,
-  PrazosRoute: PrazosRoute,
-  ProcessosRoute: ProcessosRoute,
+  AuthenticatedAgendaRoute: AuthenticatedAgendaRoute,
+  AuthenticatedArquivadosRoute: AuthenticatedArquivadosRoute,
+  AuthenticatedClientesRoute: AuthenticatedClientesRoute,
+  AuthenticatedConfiguracoesRoute: AuthenticatedConfiguracoesRoute,
+  AuthenticatedFinanceiroRoute: AuthenticatedFinanceiroRoute,
+  AuthenticatedPrazosRoute: AuthenticatedPrazosRoute,
+  AuthenticatedProcessosRoute: AuthenticatedProcessosRoute,
+  AuthenticatedIndexRoute: AuthenticatedIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
