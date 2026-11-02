@@ -47,7 +47,7 @@ function Perfil() {
   if (error || !data?.profile) return <p className="text-sm text-destructive">Não foi possível carregar o perfil.</p>;
   const p = data.profile;
 
-  async function save(e: FormEvent) {
+  async function save(e: FormEvent): Promise<void> {
     e.preventDefault();
     const er: Record<string, string> = {};
     if (f.nome_completo.trim().length < 3) er["nome_completo"] = "Informe o nome completo.";
@@ -63,17 +63,17 @@ function Perfil() {
       oab_numero: f.oab_numero.trim() || null, oab_uf: f.oab_uf || null,
     }).eq("id", p.id);
     setSaving(false);
-    if (error) return toast.error("Não foi possível salvar. Tente novamente.");
+    if (error) { toast.error("Não foi possível salvar. Tente novamente."); return; }
     toast.success("Perfil atualizado.");
     qc.invalidateQueries({ queryKey: ["meu-perfil"] });
   }
 
-  async function upload(file: File) {
-    if (!file.type.startsWith("image/")) return toast.error("Envie uma imagem (JPG ou PNG).");
-    if (file.size > 5 * 1024 * 1024) return toast.error("A foto deve ter até 5 MB.");
+  async function upload(file: File): Promise<void> {
+    if (!file.type.startsWith("image/")) { toast.error("Envie uma imagem (JPG ou PNG)."); return; }
+    if (file.size > 5 * 1024 * 1024) { toast.error("A foto deve ter até 5 MB."); return; }
     const path = `${p.id}/foto-${Date.now()}.${file.name.split(".").pop() || "jpg"}`;
     const { error } = await supabase.storage.from("fotos-perfil").upload(path, file);
-    if (error) return toast.error("Falha ao enviar a foto.");
+    if (error) { toast.error("Falha ao enviar a foto."); return; }
     if (p.foto_path) await supabase.storage.from("fotos-perfil").remove([p.foto_path]);
     await supabase.from("profiles").update({ foto_path: path }).eq("id", p.id);
     toast.success("Foto atualizada.");
