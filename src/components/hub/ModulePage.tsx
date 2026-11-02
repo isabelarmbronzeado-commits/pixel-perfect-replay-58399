@@ -9,7 +9,7 @@ export function ModulePage({ title, subtitle, icon, newLabel, emptyTitle, emptyT
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <PageHeader title={title} subtitle={subtitle} actions={newLabel ? <Btn icon={Plus}>{newLabel}</Btn> : undefined} />
-      <Pending>Etapa 1 (estrutura visual). O cadastro e os dados reais serão ativados na etapa de login e banco de dados.</Pending>
+      <Pending>Módulo em construção: o cadastro deste módulo será ativado nas próximas etapas.</Pending>
       <Panel title="Registros">
         <Empty icon={icon} title={emptyTitle} text={emptyText} />
       </Panel>

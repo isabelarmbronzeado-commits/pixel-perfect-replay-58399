@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { Btn, Empty, PageHeader, Panel, Stat } from "@/components/hub/kit";
 
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute("/_authenticated/")({
   head: () => ({
     meta: [
       { title: "Visão geral · Bronzeado Advocacia | Hub" },

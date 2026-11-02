@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ListChecks } from "lucide-react";
 import { ModulePage } from "@/components/hub/ModulePage";
 
-export const Route = createFileRoute("/prazos")({
+export const Route = createFileRoute("/_authenticated/prazos")({
   head: () => ({
     meta: [
       { title: "Prazos e tarefas · Bronzeado Advocacia | Hub" },
