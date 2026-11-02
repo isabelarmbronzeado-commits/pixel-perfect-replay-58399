@@ -50,11 +50,11 @@ function Perfil() {
   async function save(e: FormEvent) {
     e.preventDefault();
     const er: Record<string, string> = {};
-    if (f.nome_completo.trim().length < 3) er.nome_completo = "Informe o nome completo.";
+    if (f.nome_completo.trim().length < 3) er["nome_completo"] = "Informe o nome completo.";
     const digits = f.telefone.replace(/\D/g, "");
-    if (f.telefone && (digits.length < 10 || digits.length > 13)) er.telefone = "Telefone inválido (inclua o DDD).";
-    if (f.oab_numero && !f.oab_uf) er.oab_uf = "Selecione a UF da OAB.";
-    if (f.oab_uf && !f.oab_numero) er.oab_numero = "Informe o número da OAB ou deixe a UF em branco.";
+    if (f.telefone && (digits.length < 10 || digits.length > 13)) er["telefone"] = "Telefone inválido (inclua o DDD).";
+    if (f.oab_numero && !f.oab_uf) er["oab_uf"] = "Selecione a UF da OAB.";
+    if (f.oab_uf && !f.oab_numero) er["oab_numero"] = "Informe o número da OAB ou deixe a UF em branco.";
     setErrs(er);
     if (Object.keys(er).length) return;
     setSaving(true);
@@ -106,22 +106,22 @@ function Perfil() {
       </Panel>
       <Panel title="Dados profissionais">
         <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
-          <div className="sm:col-span-2"><Field err={errs.nome_completo} label="Nome completo">
+          <div className="sm:col-span-2"><Field err={errs["nome_completo"]} label="Nome completo">
             <input className={cls} value={f.nome_completo} onChange={(e) => setF({ ...f, nome_completo: e.target.value })} />
           </Field></div>
-          <div className="sm:col-span-2"><Field err={errs.email} label="E-mail">
+          <div className="sm:col-span-2"><Field err={errs["email"]} label="E-mail">
             <input className={`${cls} text-muted-foreground`} value={p.email} disabled />
           </Field></div>
-          <Field err={errs.oab_numero} label="Número da OAB (opcional)">
+          <Field err={errs["oab_numero"]} label="Número da OAB (opcional)">
             <input className={cls} value={f.oab_numero} onChange={(e) => setF({ ...f, oab_numero: e.target.value })} />
           </Field>
-          <Field err={errs.oab_uf} label="UF da OAB">
+          <Field err={errs["oab_uf"]} label="UF da OAB">
             <select className={cls} value={f.oab_uf} onChange={(e) => setF({ ...f, oab_uf: e.target.value })}>
               <option value="">—</option>
               {UFS.map((u) => <option key={u}>{u}</option>)}
             </select>
           </Field>
-          <div className="sm:col-span-2"><Field err={errs.telefone} label="Telefone">
+          <div className="sm:col-span-2"><Field err={errs["telefone"]} label="Telefone">
             <input className={cls} placeholder="(11) 91234-5678" value={f.telefone} onChange={(e) => setF({ ...f, telefone: e.target.value })} />
           </Field></div>
           <div className="sm:col-span-2">
