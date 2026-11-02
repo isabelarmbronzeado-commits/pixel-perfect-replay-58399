@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { initials, useProfile } from "@/hooks/use-profile";
@@ -20,6 +20,16 @@ export const Route = createFileRoute("/_authenticated/perfil")({
 
 const UFS = "AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(" ");
 const cls = "w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring/40";
+
+function Field({ label, err, children }: { label: string; err?: string; children: ReactNode }) {
+  return (
+    <label className="block space-y-1.5 text-sm">
+      <span className="font-medium">{label}</span>
+      {children}
+      {err && <span className="block text-xs text-destructive">{err}</span>}
+    </label>
+  );
+}
 
 function Perfil() {
   const qc = useQueryClient();
@@ -77,14 +87,6 @@ function Perfil() {
     qc.invalidateQueries({ queryKey: ["meu-perfil"] });
   }
 
-  const Field = ({ k, label, children }: { k: string; label: string; children: React.ReactNode }) => (
-    <label className="block space-y-1.5 text-sm">
-      <span className="font-medium">{label}</span>
-      {children}
-      {errs[k] && <span className="block text-xs text-destructive">{errs[k]}</span>}
-    </label>
-  );
-
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <PageHeader title="Meu perfil" subtitle={data.isAdmin ? "Administradora · acesso a todos os módulos" : "Advogado(a)"} />
@@ -104,22 +106,22 @@ function Perfil() {
       </Panel>
       <Panel title="Dados profissionais">
         <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
-          <div className="sm:col-span-2"><Field k="nome_completo" label="Nome completo">
+          <div className="sm:col-span-2"><Field err={errs.nome_completo} label="Nome completo">
             <input className={cls} value={f.nome_completo} onChange={(e) => setF({ ...f, nome_completo: e.target.value })} />
           </Field></div>
-          <div className="sm:col-span-2"><Field k="email" label="E-mail">
+          <div className="sm:col-span-2"><Field err={errs.email} label="E-mail">
             <input className={`${cls} text-muted-foreground`} value={p.email} disabled />
           </Field></div>
-          <Field k="oab_numero" label="Número da OAB (opcional)">
+          <Field err={errs.oab_numero} label="Número da OAB (opcional)">
             <input className={cls} value={f.oab_numero} onChange={(e) => setF({ ...f, oab_numero: e.target.value })} />
           </Field>
-          <Field k="oab_uf" label="UF da OAB">
+          <Field err={errs.oab_uf} label="UF da OAB">
             <select className={cls} value={f.oab_uf} onChange={(e) => setF({ ...f, oab_uf: e.target.value })}>
               <option value="">—</option>
               {UFS.map((u) => <option key={u}>{u}</option>)}
             </select>
           </Field>
-          <div className="sm:col-span-2"><Field k="telefone" label="Telefone">
+          <div className="sm:col-span-2"><Field err={errs.telefone} label="Telefone">
             <input className={cls} placeholder="(11) 91234-5678" value={f.telefone} onChange={(e) => setF({ ...f, telefone: e.target.value })} />
           </Field></div>
           <div className="sm:col-span-2">

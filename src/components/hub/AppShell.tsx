@@ -1,7 +1,10 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { initials, useProfile } from "@/hooks/use-profile";
 import {
   LayoutDashboard, Scale, Users, CalendarDays, ListChecks, Wallet, Archive, Settings,
-  Search, Bell, Menu, X,
+  Search, Bell, Menu, X, LogOut,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
@@ -18,6 +21,16 @@ const NAV = [
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const { data } = useProfile();
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  async function signOut() {
+    await qc.cancelQueries();
+    qc.clear();
+    await supabase.auth.signOut();
+    navigate({ to: "/auth", replace: true });
+  }
+  const p = data?.profile;
   const path = useRouterState({ select: (s) => s.location.pathname });
 
   return (
@@ -73,8 +86,16 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Bell className="h-5 w-5" />
           </button>
           <div className="flex items-center gap-2 border-l border-border pl-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-foreground">—</div>
-            <span className="hidden text-sm text-muted-foreground sm:inline">Não conectado</span>
+            <Link to="/perfil" className="flex items-center gap-2 rounded-md px-1 py-1 hover:bg-muted">
+              {data?.fotoUrl
+                ? <img src={data.fotoUrl} alt="" className="h-8 w-8 rounded-full object-cover" />
+                : <div className="flex h-8 w-8 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-foreground">{p ? initials(p.nome_completo, p.email) : "…"}</div>}
+              <span className="hidden text-left text-sm leading-tight sm:block">
+                <span className="block font-medium">{p?.nome_completo || p?.email || "Carregando…"}</span>
+                <span className="block text-xs text-muted-foreground">{data?.isAdmin ? "Administradora" : "Advogado(a)"}</span>
+              </span>
+            </Link>
+            <button onClick={signOut} aria-label="Sair" title="Sair" className="rounded-md p-2 text-muted-foreground hover:bg-muted"><LogOut className="h-4 w-4" /></button>
           </div>
         </header>
         <main className="flex-1 px-4 py-6 lg:px-8 lg:py-8">{children}</main>
