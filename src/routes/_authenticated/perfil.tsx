@@ -21,7 +21,7 @@ export const Route = createFileRoute("/_authenticated/perfil")({
 const UFS = "AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(" ");
 const cls = "w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring/40";
 
-function Field({ label, err, children }: { label: string; err?: string; children: ReactNode }) {
+function Field({ label, err, children }: { label: string; err?: string | undefined; children: ReactNode }) {
   return (
     <label className="block space-y-1.5 text-sm">
       <span className="font-medium">{label}</span>
