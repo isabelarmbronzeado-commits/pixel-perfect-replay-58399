@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Scale } from "lucide-react";
 import { ModulePage } from "@/components/hub/ModulePage";
 
-export const Route = createFileRoute("/processos")({
+export const Route = createFileRoute("/_authenticated/processos")({
   head: () => ({
     meta: [
       { title: "Processos · Bronzeado Advocacia | Hub" },

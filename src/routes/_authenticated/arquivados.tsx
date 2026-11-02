@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Archive } from "lucide-react";
 import { ModulePage } from "@/components/hub/ModulePage";
 
-export const Route = createFileRoute("/arquivados")({
+export const Route = createFileRoute("/_authenticated/arquivados")({
   head: () => ({
     meta: [
       { title: "Arquivados · Bronzeado Advocacia | Hub" },
