@@ -8,6 +8,13 @@
       "when": 1793651781625,
       "tag": "0000_profiles_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1793651801260,
+      "tag": "0001_fix_profiles_policy",
+      "breakpoints": true
     }
   ]
 }
