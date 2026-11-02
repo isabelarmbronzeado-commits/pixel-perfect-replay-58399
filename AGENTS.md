@@ -8,3 +8,6 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- App shell (sidebar + topbar) lives in src/components/hub/AppShell.tsx and wraps <Outlet /> in __root; module pages are top-level routes. Why: one shared layout for all internal modules.
+- Follow roadmap.md stage order from the user's spec; never show simulated data or integrations as real. Why: spec requires honest "Conexão pendente" states.
