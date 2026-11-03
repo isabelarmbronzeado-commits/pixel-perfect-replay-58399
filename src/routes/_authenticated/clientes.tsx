@@ -112,7 +112,7 @@ function ClientesPage() {
                     {procs.length > 0 && (
                       <div className="mt-1 flex flex-wrap gap-1.5">
                         {procs.map((p) => (
-                          <Link key={p!.id} to="/processos/$id" params={{ id: p!.id }} className="rounded border border-border px-1.5 py-0.5 text-xs text-primary hover:bg-muted">
+                          <Link key={p!.id} to="/processos" className="rounded border border-border px-1.5 py-0.5 text-xs text-primary hover:bg-muted">
                             {p!.numero || p!.titulo} · {STATUS_LABEL[p!.status]}
                           </Link>
                         ))}
