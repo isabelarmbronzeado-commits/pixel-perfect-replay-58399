@@ -32,7 +32,11 @@ export type EventoGoogle = {
 export type ResultadoGoogle =
   | { ok: true; eventos: EventoGoogle[]; consultadoEm: string }
   | { ok: false; codigo: string; mensagem: string };
-const quando = z.object({ date: z.string().optional(), dateTime: z.string().optional() });
+const quando = z.object({
+  date: z.string().optional(),
+  dateTime: z.string().optional(),
+  timeZone: z.string().optional(),
+});
 const eventoSchema = z.object({
   id: z.string(),
   status: z.string().optional(),
@@ -51,11 +55,56 @@ const eventoSchema = z.object({
     })
     .optional(),
 });
-export const paginaGoogleSchema = z.object({
-  kind: z.literal("calendar#events"),
-  items: z.array(eventoSchema).default([]),
-  nextPageToken: z.string().optional(),
-});
+export const paginaGoogleSchema = z
+  .object({
+    kind: z.literal("calendar#events").optional(),
+    items: z.array(eventoSchema).optional(),
+    nextPageToken: z.string().optional(),
+  })
+  .refine(
+    (p) => p.kind === "calendar#events" || Array.isArray(p.items),
+    "Não é uma lista de eventos",
+  )
+  .transform((p) => ({ ...p, items: p.items ?? [] }));
+
+// A API permite dateTime sem offset quando timeZone foi informado explicitamente.
+function instanteGoogle(momento: z.infer<typeof quando>) {
+  const valor = momento.dateTime;
+  if (
+    !valor ||
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?$/.test(valor)
+  )
+    throw new Error("Data/hora inválida");
+  if (/(?:Z|[+-]\d{2}:\d{2})$/.test(valor)) {
+    const n = Date.parse(valor);
+    if (!Number.isFinite(n)) throw new Error("Data/hora inválida");
+    return n;
+  }
+  if (!momento.timeZone) throw new Error("Fuso ausente");
+  const formato = new Intl.DateTimeFormat("en-CA", {
+    timeZone: momento.timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  });
+  const desejado = Date.parse(valor + "Z");
+  if (!Number.isFinite(desejado)) throw new Error("Data/hora inválida");
+  let n = desejado;
+  for (let i = 0; i < 4; i++) {
+    const p = Object.fromEntries(formato.formatToParts(new Date(n)).map((v) => [v.type, v.value]));
+    const local = Date.parse(
+      `${p["year"]}-${p["month"]}-${p["day"]}T${p["hour"]}:${p["minute"]}:${p["second"]}Z`,
+    );
+    const ajuste = desejado - local;
+    if (ajuste === 0) return n;
+    n += ajuste;
+  }
+  throw new Error("Horário não corresponde ao fuso");
+}
 export const urlHttps = (valor: string | undefined) => {
   try {
     const u = new URL(valor ?? "");
@@ -84,19 +133,9 @@ export function normalizarEventoGoogle(e: z.infer<typeof eventoSchema>): EventoG
     inicio_data = e.start.date;
     fim_data = somarDias(e.end.date, -1);
   } else {
-    const start = e.start.dateTime,
-      end = e.end.dateTime;
-    const iso = /T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
-    if (
-      !start ||
-      !end ||
-      !iso.test(start) ||
-      !iso.test(end) ||
-      !Number.isFinite(Date.parse(start)) ||
-      !Number.isFinite(Date.parse(end)) ||
-      Date.parse(end) <= Date.parse(start)
-    )
-      throw new Error("Horário inválido");
+    const start = instanteGoogle(e.start),
+      end = instanteGoogle(e.end);
+    if (end < start) throw new Error("Horário final anterior ao inicial");
     const a = relogioSP(new Date(start)),
       b = relogioSP(new Date(end));
     inicio_data = a.dia;

@@ -48,6 +48,7 @@ export async function carregarAgendaJuridica(
   let token: string | undefined;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 25000);
+  let etapa: "REDE" | "JSON" | "ESTRUTURA" | "EVENTO" = "REDE";
   try {
     for (let pagina = 0; pagina < 20; pagina++) {
       const url = new URL(
@@ -65,6 +66,7 @@ export async function carregarAgendaJuridica(
           "kind,items(id,status,summary,description,location,htmlLink,hangoutLink,start,end,conferenceData(entryPoints)),nextPageToken",
         ...(token ? { pageToken: token } : {}),
       }).toString();
+      etapa = "REDE";
       const resposta = await fetcher(url, {
         method: "GET",
         headers: {
@@ -97,7 +99,11 @@ export async function carregarAgendaJuridica(
           "O Google Agenda está indisponível neste momento. Tente atualizar em instantes.",
         );
       }
-      const dados = paginaGoogleSchema.parse(await resposta.json());
+      etapa = "JSON";
+      const corpo: unknown = await resposta.json();
+      etapa = "ESTRUTURA";
+      const dados = paginaGoogleSchema.parse(corpo);
+      etapa = "EVENTO";
       for (const item of dados.items) {
         const e = normalizarEventoGoogle(item);
         if (e) eventos.set(e.id, e);
@@ -121,9 +127,29 @@ export async function carregarAgendaJuridica(
       "Há muitos eventos para esta consulta. Selecione Dia ou Semana para reduzir o período.",
     );
   } catch {
+    if (controller.signal.aborted)
+      return falha(
+        "TEMPO_ESGOTADO",
+        "A consulta demorou além do limite. Tente a visualização Dia ou Semana e atualize novamente.",
+      );
+    if (etapa === "REDE")
+      return falha(
+        "FALHA_COMUNICACAO",
+        "O servidor da prévia não conseguiu se comunicar com o conector do Google. A conexão no chat do Lovable pode funcionar separadamente. Precisamos conferir o acesso do aplicativo ao conector.",
+      );
+    if (etapa === "JSON")
+      return falha(
+        "RESPOSTA_NAO_JSON",
+        "O conector respondeu, mas o retorno não veio no formato de dados esperado. Precisamos conferir a resposta da integração no servidor.",
+      );
+    if (etapa === "ESTRUTURA")
+      return falha(
+        "FORMATO_RESPOSTA",
+        "O conector retornou dados em uma estrutura diferente da lista de eventos esperada. Precisamos ajustar a leitura dessa resposta.",
+      );
     return falha(
-      "FALHA_CONSULTA",
-      "Não foi possível carregar todos os eventos da Agenda Jurídica. Confira a conexão e tente atualizar. Nenhuma lista parcial foi apresentada.",
+      "EVENTO_INCOMPATIVEL",
+      "A lista foi recebida, mas um evento contém data ou horário que esta versão ainda não conseguiu interpretar. Nenhum evento foi alterado; a lista parcial não foi apresentada.",
     );
   } finally {
     clearTimeout(timeout);

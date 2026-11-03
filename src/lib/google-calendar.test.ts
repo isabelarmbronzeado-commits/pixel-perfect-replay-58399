@@ -23,6 +23,47 @@ function deps(fetcher = vi.fn().mockResolvedValue(pagina([event]))) {
   };
 }
 describe("Consulta protegida da Agenda Jurídica", () => {
+  it("aceita lista com items sem metadado kind e horário com fuso explícito", async () => {
+    const f = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          items: [
+            {
+              ...event,
+              start: { dateTime: "2026-11-03T14:00:00", timeZone: "America/Sao_Paulo" },
+              end: { dateTime: "2026-11-03T15:00:00", timeZone: "America/Sao_Paulo" },
+            },
+          ],
+        }),
+      ),
+    );
+    expect(await carregarAgendaJuridica(periodo, deps(f))).toMatchObject({
+      ok: true,
+      eventos: [{ inicio_hora: "14:00:00", fim_hora: "15:00:00" }],
+    });
+  });
+  it("identifica a etapa da falha sem retornar corpo nem detalhes privados", async () => {
+    const casos = [
+      {
+        fetcher: vi.fn().mockRejectedValue(new Error("segredo fictício")),
+        codigo: "FALHA_COMUNICACAO",
+      },
+      {
+        fetcher: vi.fn().mockResolvedValue(new Response("<html>segredo fictício</html>")),
+        codigo: "RESPOSTA_NAO_JSON",
+      },
+      {
+        fetcher: vi.fn().mockResolvedValue(pagina([{ ...event, start: { dateTime: "inválido" } }])),
+        codigo: "EVENTO_INCOMPATIVEL",
+      },
+    ];
+    for (const c of casos) {
+      const r = await carregarAgendaJuridica(periodo, deps(c.fetcher));
+      expect(r).toMatchObject({ ok: false, codigo: c.codigo });
+      expect(JSON.stringify(r)).not.toContain("segredo");
+    }
+  });
+
   it("recusa contas inativas e configurações incompletas antes de chamar o gateway", async () => {
     const d = deps();
     d.verificarMembro.mockResolvedValue(false);
@@ -95,7 +136,7 @@ describe("Consulta protegida da Agenda Jurídica", () => {
         periodo,
         deps(vi.fn().mockResolvedValue(new Response(JSON.stringify({ unexpected: [] })))),
       ),
-    ).toMatchObject({ ok: false, codigo: "FALHA_CONSULTA" });
+    ).toMatchObject({ ok: false, codigo: "FORMATO_RESPOSTA" });
   });
   it("trata final exclusivo de dia inteiro, horários entre dias e cancelamentos", () => {
     const inteiro = normalizarEventoGoogle({

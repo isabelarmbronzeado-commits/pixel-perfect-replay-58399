@@ -220,6 +220,9 @@ export function GoogleAgendaPanel() {
             className="space-y-3 rounded-md border border-destructive/30 bg-destructive/10 p-4 text-sm"
           >
             <p>{erro}</p>
+            {resultado && !resultado.ok && (
+              <p className="text-xs font-medium">Referência para suporte: {resultado.codigo}</p>
+            )}
             <p className="text-xs">
               A consulta não foi concluída. Isso não significa que sua agenda esteja livre.
             </p>
