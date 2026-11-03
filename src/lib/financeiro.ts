@@ -16,7 +16,7 @@ export type Lancamento = Tables<"fin_lancamentos"> & {
   profiles: { nome_completo: string; email: string } | null;
 };
 export type ParcelaComLancamento = Parcela & { lancamento: Lancamento };
-export const TIPO_HONORARIO = {
+export const TIPO_HONORARIO: Readonly<Record<string, string>> = {
   consulta: "Consulta",
   contratual: "Contratual",
   exito: "Êxito",

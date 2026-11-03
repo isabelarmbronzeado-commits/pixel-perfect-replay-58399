@@ -46,7 +46,8 @@ export function ProcessoEditor({
     mutationFn: async () => {
       const { clientes, ...campos } = v;
       const { data, error } = await supabase.rpc("salvar_processo_hub", {
-        p_id: processo?.id ?? null,
+        // SQL uses NULL to create a process; generated RPC types omit nullability.
+        p_id: (processo?.id ?? null) as unknown as string,
         p_dados: campos,
         p_clientes: clientes,
       });
