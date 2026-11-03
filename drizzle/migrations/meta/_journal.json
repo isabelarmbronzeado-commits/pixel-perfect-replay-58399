@@ -22,6 +22,20 @@
       "when": 1793652757253,
       "tag": "0002_clientes_processos",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1793702840710,
+      "tag": "0003_documentos_privados",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1793702869192,
+      "tag": "0004_revoke_trigger_fn",
+      "breakpoints": true
     }
   ]
 }
