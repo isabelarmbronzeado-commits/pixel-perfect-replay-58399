@@ -86,6 +86,47 @@ export type Database = {
           },
         ]
       }
+      processo_documentos: {
+        Row: {
+          created_at: string
+          enviado_por: string | null
+          id: string
+          nome: string
+          processo_id: string
+          storage_path: string
+          tamanho: number | null
+          tipo_mime: string | null
+        }
+        Insert: {
+          created_at?: string
+          enviado_por?: string | null
+          id?: string
+          nome: string
+          processo_id: string
+          storage_path: string
+          tamanho?: number | null
+          tipo_mime?: string | null
+        }
+        Update: {
+          created_at?: string
+          enviado_por?: string | null
+          id?: string
+          nome?: string
+          processo_id?: string
+          storage_path?: string
+          tamanho?: number | null
+          tipo_mime?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "processo_documentos_processo_id_fkey"
+            columns: ["processo_id"]
+            isOneToOne: false
+            referencedRelation: "processos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       processo_historico: {
         Row: {
           autor_id: string | null
