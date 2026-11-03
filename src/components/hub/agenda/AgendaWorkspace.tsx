@@ -34,7 +34,6 @@ import { formatarData } from "@/lib/documento";
 import { Button, inputCls } from "@/components/hub/forms";
 import { Empty, PageHeader, Panel } from "@/components/hub/kit";
 import { CompromissoEditor } from "./CompromissoEditor";
-import { GoogleAgendaPendente } from "./GoogleAgendaPendente";
 type Vista = "mes" | "semana" | "dia" | "lista";
 export function AgendaWorkspace({
   processoId,
@@ -242,7 +241,12 @@ export function AgendaWorkspace({
           }
         />
       )}
-      {!processoId && <GoogleAgendaPendente />}
+      {!processoId && (
+        <p className="rounded-md bg-muted p-3 text-sm">
+          Cadastros internos do hub. Para consultar os eventos da Agenda Jurídica no Google, use a
+          aba Google Agenda acima.
+        </p>
+      )}
       <p className="text-xs text-muted-foreground">
         Lembretes visuais enquanto o aplicativo estiver aberto; não há notificações por e-mail,
         WhatsApp ou celular nesta versão.

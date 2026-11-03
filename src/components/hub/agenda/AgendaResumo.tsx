@@ -22,9 +22,7 @@ export function AgendaResumo() {
     .sort(ordenarCompromissos);
   return (
     <div className="space-y-3">
-      <p className="rounded-md bg-muted p-3 text-xs">
-        Agenda interna · Google Agenda: conexão pendente.
-      </p>
+      <p className="rounded-md bg-muted p-3 text-xs">Compromissos da agenda interna do hub.</p>
       <h3 className="font-medium">Compromissos de hoje ({hoje.length})</h3>
       {hoje.length ? (
         <ul className="divide-y divide-border">
@@ -60,7 +58,8 @@ export function AgendaResumo() {
         </Link>
       )}
       <p className="text-xs text-muted-foreground">
-        Lembretes aparecem no aplicativo aberto. Compromissos do Google ainda não são consultados.
+        Lembretes internos aparecem no aplicativo aberto. Consulte os eventos da Agenda Jurídica na
+        aba Google Agenda.
       </p>
     </div>
   );

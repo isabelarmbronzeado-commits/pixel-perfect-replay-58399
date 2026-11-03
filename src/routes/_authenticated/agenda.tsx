@@ -1,17 +1,43 @@
+import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { CalendarDays } from "lucide-react";
-import { ModulePage } from "@/components/hub/ModulePage";
-
+import { AgendaWorkspace } from "@/components/hub/agenda/AgendaWorkspace";
+import { GoogleAgendaPanel } from "@/components/hub/agenda/GoogleAgendaPanel";
+import { Button } from "@/components/hub/forms";
 export const Route = createFileRoute("/_authenticated/agenda")({
-  head: () => ({
-    meta: [
-      { title: "Agenda · Bronzeado Advocacia | Hub" },
-      { name: "description", content: "Audiências, reuniões, atendimentos e diligências." },
-      { property: "og:title", content: "Agenda · Bronzeado Advocacia | Hub" },
-      { property: "og:description", content: "Audiências, reuniões, atendimentos e diligências." },
-    ],
-  }),
-  component: () => (
-    <ModulePage title="Agenda" subtitle="Audiências, reuniões, atendimentos e diligências." icon={CalendarDays} newLabel="Novo compromisso" emptyTitle="Nenhum compromisso" emptyText="Crie um compromisso ou conecte o Google Agenda do escritório." sections={["Visualizações mensal, semanal e diária", "Conexão real com o Google Agenda (pendente — etapa 6)", "Escolha do calendário compartilhado", "Sincronização sem duplicações e regra explícita de conflitos", "Convites só com ação explícita", "Sem dados sensíveis nas descrições por padrão"]} />
-  ),
+  head: () => ({ meta: [{ title: "Agenda · Bronzeado Advocacia | Hub" }] }),
+  validateSearch: (search: Record<string, unknown>): { compromisso?: string } =>
+    typeof search["compromisso"] === "string" ? { compromisso: search["compromisso"] } : {},
+  component: AgendaPage,
 });
+function AgendaPage() {
+  const { compromisso } = Route.useSearch();
+  const [fonte, setFonte] = useState(compromisso ? "interna" : "google");
+  useEffect(() => {
+    if (compromisso) setFonte("interna");
+  }, [compromisso]);
+  return (
+    <div className="mx-auto max-w-7xl space-y-5">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Origem dos compromissos">
+        <Button
+          variant={fonte === "google" ? "primary" : "outline"}
+          aria-pressed={fonte === "google"}
+          onClick={() => setFonte("google")}
+        >
+          Google Agenda · Jurídica
+        </Button>
+        <Button
+          variant={fonte === "interna" ? "primary" : "outline"}
+          aria-pressed={fonte === "interna"}
+          onClick={() => setFonte("interna")}
+        >
+          Agenda interna
+        </Button>
+      </div>
+      {fonte === "google" ? (
+        <GoogleAgendaPanel />
+      ) : (
+        <AgendaWorkspace compromissoInicial={compromisso} />
+      )}
+    </div>
+  );
+}
