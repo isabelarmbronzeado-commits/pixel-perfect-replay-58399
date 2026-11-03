@@ -12,7 +12,7 @@ export type Compromisso = Tables<"compromissos"> & {
   } | null;
   profiles: { nome_completo: string; email: string } | null;
 };
-export const TIPO_COMPROMISSO = {
+export const TIPO_COMPROMISSO: Readonly<Record<string, string>> = {
   audiencia: "Audiência",
   reuniao: "Reunião",
   atendimento: "Atendimento",
@@ -20,7 +20,7 @@ export const TIPO_COMPROMISSO = {
   prazo: "Prazo",
   outro: "Outro",
 } as const;
-export const STATUS_COMPROMISSO = {
+export const STATUS_COMPROMISSO: Readonly<Record<string, string>> = {
   agendado: "Agendado",
   realizado: "Realizado",
   cancelado: "Cancelado",

@@ -6,4 +6,5 @@ Spec: user-provided brief (pt-BR, BRL, DD/MM/AAAA, America/Sao_Paulo).
 - [ ] 4. Prazos e tarefas
 - [ ] 5. Financeiro
 - [ ] 6. Google Agenda (conector oficial)
+  - [x] Definir exclusivamente a Agenda Jurídica como calendário do escritório, sem alterar eventos ou telas.
 - [ ] 7. Testes dos fluxos completos

@@ -73,7 +73,8 @@ export function LancamentoEditor({
           p_id: lancamento.id,
           p_descricao: descricao.trim(),
           p_observacoes: obs,
-          p_responsavel: responsavel || null,
+          // Generated RPC types omit SQL parameter nullability; preserve NULL on the wire.
+          p_responsavel: (responsavel || null) as unknown as string,
         });
         if (error) throw error;
         return;
