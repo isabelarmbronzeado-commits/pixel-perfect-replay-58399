@@ -140,7 +140,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   {p?.nome_completo || p?.email || "Carregando…"}
                 </span>
                 <span className="block text-xs text-muted-foreground">
-                  {data?.isAdmin ? "Administradora" : "Advogado(a)"}
+                  {`OAB/${p?.oab_uf?.trim() || "PB"} nº ${p?.oab_numero?.trim() || "000"}`}
                 </span>
               </span>
             </Link>
