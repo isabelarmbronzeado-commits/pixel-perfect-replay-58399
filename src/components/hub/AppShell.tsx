@@ -1,3 +1,4 @@
+import { LogoEscritorio } from "./LogoEscritorio";
 import { ThemeToggle } from "./ThemeToggle";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -55,10 +56,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         />
       )}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-sidebar text-sidebar-foreground transition-transform lg:static lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col bg-sidebar text-sidebar-foreground transition-transform lg:static lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}
       >
-        <div className="flex items-center justify-between border-b border-sidebar-border px-6 py-6">
-          <div>
+        <div className="relative flex items-center justify-between gap-2 border-b border-sidebar-border px-6 py-6">
+          <div className="min-w-0">
             <p className="font-display text-2xl leading-none text-sidebar-accent-foreground">
               Bronzeado
             </p>
@@ -66,7 +67,12 @@ export function AppShell({ children }: { children: ReactNode }) {
               Advocacia · Hub
             </p>
           </div>
-          <button className="lg:hidden" aria-label="Fechar menu" onClick={() => setOpen(false)}>
+          <LogoEscritorio className="h-14 w-16" />
+          <button
+            className="absolute right-2 top-1 rounded-md p-1 lg:hidden"
+            aria-label="Fechar menu"
+            onClick={() => setOpen(false)}
+          >
             <X className="h-5 w-5" />
           </button>
         </div>
