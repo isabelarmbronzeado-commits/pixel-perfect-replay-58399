@@ -1,0 +1,261 @@
+import { useState, type FormEvent } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { useOpcoesProcesso } from "@/hooks/use-processos";
+import { useProfile } from "@/hooks/use-profile";
+import {
+  STATUS,
+  formularioProcesso,
+  validarProcesso,
+  erroSalvarProcesso,
+  type Processo,
+  type FormProcesso,
+} from "@/lib/processos";
+import { Button, Field, inputCls } from "@/components/hub/forms";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+
+export function ProcessoEditor({
+  processo,
+  onClose,
+  onSaved,
+}: {
+  processo: Processo | null;
+  onClose: () => void;
+  onSaved: (id: string) => void;
+}) {
+  const qc = useQueryClient();
+  const { data: perfil } = useProfile();
+  const [v, setV] = useState<FormProcesso>(() => {
+    const inicial = formularioProcesso(processo ?? undefined);
+    if (!processo) inicial.responsavel_id = perfil?.profile?.id ?? "";
+    return inicial;
+  });
+  const [erro, setErro] = useState<string | null>(null);
+  const opcoes = useOpcoesProcesso();
+  const salvar = useMutation({
+    mutationFn: async () => {
+      const { clientes, ...campos } = v;
+      const { data, error } = await supabase.rpc("salvar_processo_hub", {
+        p_id: processo?.id ?? null,
+        p_dados: campos,
+        p_clientes: clientes,
+      });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: async (id) => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["processos"] }),
+        qc.invalidateQueries({ queryKey: ["clientes"] }),
+      ]);
+      toast.success(processo ? "Processo atualizado." : "Processo cadastrado.");
+      onSaved(id);
+    },
+    onError: (e) => setErro(erroSalvarProcesso(e)),
+  });
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (salvar.isPending) return;
+    const mensagem = validarProcesso(v);
+    setErro(mensagem);
+    if (mensagem) return;
+    if (
+      (v.status === "concluido" || v.status === "encerrado") &&
+      processo?.status !== v.status &&
+      !window.confirm(
+        "Este processo será movido para Arquivados, preservando os clientes e o histórico. Prazos e financeiro ainda não estão implementados; confira suas pendências externas. Continuar?",
+      )
+    )
+      return;
+    salvar.mutate();
+  }
+  const set = (key: keyof FormProcesso, value: string) => setV((old) => ({ ...old, [key]: value }));
+  const fechar = () => {
+    if (!salvar.isPending) onClose();
+  };
+  return (
+    <Dialog open onOpenChange={(open) => !open && fechar()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>{processo ? "Editar processo" : "Novo processo"}</DialogTitle>
+          <DialogDescription>
+            Campos com * são obrigatórios. Acompanhamento e movimentações manuais.
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
+          <fieldset disabled={salvar.isPending} className="contents">
+            <Field label="Título / identificação interna *" className="sm:col-span-2">
+              <input
+                required
+                maxLength={250}
+                className={inputCls}
+                value={v.titulo}
+                onChange={(e) => set("titulo", e.target.value)}
+              />
+            </Field>
+            <Field label="Número do processo">
+              <input
+                maxLength={80}
+                className={inputCls}
+                value={v.numero}
+                onChange={(e) => set("numero", e.target.value)}
+                placeholder="Opcional para casos ainda sem distribuição"
+              />
+            </Field>
+            <Field label="Área do Direito">
+              <input
+                maxLength={100}
+                className={inputCls}
+                value={v.area}
+                onChange={(e) => set("area", e.target.value)}
+                placeholder="Ex.: Criminal, Família, Trabalhista"
+              />
+            </Field>
+            <fieldset className="rounded-md border border-border p-3 sm:col-span-2">
+              <legend className="px-1 text-sm font-medium">Clientes vinculados *</legend>
+              {opcoes.isPending ? (
+                <p>Carregando clientes…</p>
+              ) : opcoes.isError ? (
+                <p role="alert">
+                  Não foi possível carregar os clientes.{" "}
+                  <button type="button" className="underline" onClick={() => opcoes.refetch()}>
+                    Tentar novamente
+                  </button>
+                </p>
+              ) : !opcoes.data?.clientes.length ? (
+                <p className="text-sm text-muted-foreground">
+                  Cadastre primeiro um cliente no módulo Clientes e volte para vincular.
+                </p>
+              ) : (
+                <div className="max-h-44 space-y-2 overflow-y-auto">
+                  {opcoes.data.clientes.map((c) => (
+                    <label key={c.id} className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={v.clientes.includes(c.id)}
+                        onChange={(e) =>
+                          setV((old) => ({
+                            ...old,
+                            clientes: e.target.checked
+                              ? [...old.clientes, c.id]
+                              : old.clientes.filter((id) => id !== c.id),
+                          }))
+                        }
+                      />
+                      {c.nome}
+                    </label>
+                  ))}
+                </div>
+              )}
+            </fieldset>
+            <Field label="Parte contrária">
+              <input
+                maxLength={250}
+                className={inputCls}
+                value={v.parte_contraria}
+                onChange={(e) => set("parte_contraria", e.target.value)}
+              />
+            </Field>
+            <Field label="Advogado responsável">
+              <select
+                className={inputCls}
+                value={v.responsavel_id}
+                onChange={(e) => set("responsavel_id", e.target.value)}
+              >
+                <option value="">Sem responsável definido</option>
+                {opcoes.data?.pessoas
+                  .filter((p) => p.ativo || p.id === v.responsavel_id)
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.nome_completo || p.email}
+                      {!p.ativo ? " (inativo)" : ""}
+                    </option>
+                  ))}
+              </select>
+            </Field>
+            <Field label="Tribunal / comarca">
+              <input
+                maxLength={200}
+                className={inputCls}
+                value={v.tribunal}
+                onChange={(e) => set("tribunal", e.target.value)}
+              />
+            </Field>
+            <Field label="Vara">
+              <input
+                maxLength={200}
+                className={inputCls}
+                value={v.vara}
+                onChange={(e) => set("vara", e.target.value)}
+              />
+            </Field>
+            <Field label="Status">
+              <select
+                className={inputCls}
+                value={v.status}
+                onChange={(e) => set("status", e.target.value)}
+              >
+                {Object.entries(STATUS).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Data de distribuição">
+              <input
+                type="date"
+                className={inputCls}
+                value={v.data_distribuicao}
+                onChange={(e) => set("data_distribuicao", e.target.value)}
+              />
+            </Field>
+            <Field label="Valor da causa (R$)">
+              <input
+                type="number"
+                min="0"
+                max="999999999999.99"
+                step="0.01"
+                className={inputCls}
+                value={v.valor_causa}
+                onChange={(e) => set("valor_causa", e.target.value)}
+              />
+            </Field>
+            <Field label="Objeto / resumo / observações" className="sm:col-span-2">
+              <textarea
+                maxLength={20000}
+                rows={4}
+                className={inputCls}
+                value={v.observacoes}
+                onChange={(e) => set("observacoes", e.target.value)}
+              />
+            </Field>
+          </fieldset>
+          {erro && (
+            <p
+              role="alert"
+              className="rounded-md bg-destructive/10 p-3 text-sm text-destructive sm:col-span-2"
+            >
+              {erro}
+            </p>
+          )}
+          <div className="flex justify-end gap-2 sm:col-span-2">
+            <Button variant="outline" onClick={fechar} disabled={salvar.isPending}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={salvar.isPending || !opcoes.data || opcoes.isError}>
+              {salvar.isPending ? "Salvando…" : "Salvar processo"}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
