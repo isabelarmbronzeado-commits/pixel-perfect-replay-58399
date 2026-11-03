@@ -1,7 +1,12 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OrcamentosWorkspace } from "./OrcamentosWorkspace";
 import { SERVICOS_OAB } from "@/lib/orcamentos";
+const pdf = vi.hoisted(() => ({ baixar: vi.fn() }));
+vi.mock("@/lib/orcamento-pdf", () => ({ baixarOrcamentoPdf: pdf.baixar }));
+beforeEach(() => {
+  pdf.baixar.mockReset().mockResolvedValue(undefined);
+});
 afterEach(cleanup);
 function escolher(id: string) {
   const servico = SERVICOS_OAB.find((s) => s.id === id)!;
@@ -13,6 +18,34 @@ function escolher(id: string) {
 }
 
 describe("Calculadora no hub", () => {
+  it("exporta o resultado calculado com os dados opcionais e impede exportar valor desatualizado", async () => {
+    render(<OrcamentosWorkspace />);
+    expect(
+      screen.queryByRole("button", { name: "Gerar PDF do orçamento" }),
+    ).not.toBeInTheDocument();
+    escolher(SERVICOS_OAB.find((s) => s.servico === "Com orientação verbal")!.id);
+    fireEvent.click(screen.getByRole("button", { name: "Calcular orçamento" }));
+    fireEvent.click(screen.getByText("Dados para o PDF (opcionais)"));
+    fireEvent.change(screen.getByLabelText("Cliente / interessado"), {
+      target: { value: "Cliente fictício" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Gerar PDF do orçamento" }));
+    await waitFor(() =>
+      expect(pdf.baixar).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tipo: "contratual",
+          identificacao: { cliente: "Cliente fictício", profissional: "", oab: "" },
+          resultado: expect.objectContaining({ sugerido: expect.any(Number) }),
+        }),
+      ),
+    );
+    fireEvent.change(screen.getByLabelText("Horas estimadas de trabalho"), {
+      target: { value: "5" },
+    });
+    expect(
+      screen.queryByRole("button", { name: "Gerar PDF do orçamento" }),
+    ).not.toBeInTheDocument();
+  });
   it("mostra os serviços completos na página com busca, sem opções vazias, e preserva a seleção ao cancelar", () => {
     render(<OrcamentosWorkspace />);
     const s = SERVICOS_OAB.find((s) => s.servico.length > 200)!;

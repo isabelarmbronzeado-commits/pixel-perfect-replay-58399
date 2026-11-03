@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Calculator, ExternalLink, Copy, Scale, Clock3 } from "lucide-react";
+import { Calculator, ExternalLink, Copy, Scale, Clock3, FileDown } from "lucide-react";
+import type { DadosPdf, IdentificacaoPdf } from "@/lib/orcamento-pdf";
 import { SeletorArea, SeletorServico } from "./SeletorServico";
 import { toast } from "sonner";
 import { Button, Field, inputCls } from "@/components/hub/forms";
@@ -54,6 +55,12 @@ export function OrcamentosWorkspace() {
   const [pctSuc, setPctSuc] = useState("10");
   const [suc, setSuc] = useState<number | null>(null);
   const [erroSuc, setErroSuc] = useState("");
+  const [identificacao, setIdentificacao] = useState<IdentificacaoPdf>({
+    cliente: "",
+    profissional: "",
+    oab: "",
+  });
+  const [gerandoPdf, setGerandoPdf] = useState(false);
   const selecionado = SERVICOS_OAB.find((s) => s.id === v.servicoId);
   const usaBase = precisaBaseEconomica(v);
   const lista = SERVICOS_OAB.filter(
@@ -123,6 +130,92 @@ export function OrcamentosWorkspace() {
       );
     }
   }
+  async function gerarPdf() {
+    const dados: DadosPdf | null =
+      aba === "contratuais" && resultado && selecionado
+        ? {
+            tipo: "contratual",
+            entrada: { ...v, base: usaBase ? v.base : "" },
+            resultado,
+            servico: selecionado,
+            identificacao: { ...identificacao },
+            emitidoEm: new Date(),
+          }
+        : aba === "sucumbenciais" && suc !== null
+          ? {
+              tipo: "sucumbencial",
+              base: baseSuc,
+              tipoBase,
+              percentual: pctSuc,
+              valor: suc,
+              identificacao: { ...identificacao },
+              emitidoEm: new Date(),
+            }
+          : null;
+    if (!dados || gerandoPdf) return;
+    setGerandoPdf(true);
+    try {
+      const { baixarOrcamentoPdf } = await import("@/lib/orcamento-pdf");
+      await baixarOrcamentoPdf(dados);
+      toast.success("PDF gerado. Confira os downloads do navegador.");
+    } catch (e) {
+      toast.error(
+        e instanceof Error ? e.message : "Não foi possível gerar o PDF. Tente novamente.",
+      );
+    } finally {
+      setGerandoPdf(false);
+    }
+  }
+  function exportacaoPdf() {
+    return (
+      <div className="space-y-3 border-t border-border pt-4">
+        <details className="rounded-md border border-border p-3 text-sm">
+          <summary className="cursor-pointer font-medium">Dados para o PDF (opcionais)</summary>
+          <div className="mt-3 space-y-3">
+            <Field label="Cliente / interessado">
+              <input
+                maxLength={150}
+                className={inputCls}
+                value={identificacao.cliente}
+                onChange={(e) => setIdentificacao((old) => ({ ...old, cliente: e.target.value }))}
+              />
+            </Field>
+            <Field label="Profissional responsável">
+              <input
+                maxLength={150}
+                className={inputCls}
+                value={identificacao.profissional}
+                onChange={(e) =>
+                  setIdentificacao((old) => ({ ...old, profissional: e.target.value }))
+                }
+              />
+            </Field>
+            <Field label="Inscrição OAB/UF">
+              <input
+                maxLength={60}
+                className={inputCls}
+                placeholder="Informe somente se aplicável"
+                value={identificacao.oab}
+                onChange={(e) => setIdentificacao((old) => ({ ...old, oab: e.target.value }))}
+              />
+            </Field>
+          </div>
+        </details>
+        <Button variant="copper" disabled={gerandoPdf} onClick={gerarPdf}>
+          <FileDown className="h-4 w-4" />
+          {gerandoPdf
+            ? "Gerando PDF…"
+            : aba === "contratuais"
+              ? "Gerar PDF do orçamento"
+              : "Gerar PDF da estimativa"}
+        </Button>
+        <p className="text-xs text-muted-foreground">
+          O arquivo será baixado no navegador. Inclui os fundamentos da OAB e a observação sobre
+          aviltamento de honorários, sem envio automático a terceiros.
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="space-y-5">
       <PageHeader
@@ -142,6 +235,7 @@ export function OrcamentosWorkspace() {
               setTipoBase("Valor da causa");
               setSuc(null);
               setErroSuc("");
+              setIdentificacao({ cliente: "", profissional: "", oab: "" });
             }}
           >
             Limpar cálculos
@@ -504,6 +598,7 @@ export function OrcamentosWorkspace() {
                   <Copy className="h-4 w-4" />
                   Copiar resumo do cálculo
                 </Button>
+                {exportacaoPdf()}
               </div>
             ) : (
               <div className="space-y-3 py-8 text-sm text-muted-foreground">
@@ -610,6 +705,7 @@ export function OrcamentosWorkspace() {
                     <Copy className="h-4 w-4" />
                     Copiar resumo do cálculo
                   </Button>
+                  {exportacaoPdf()}
                 </>
               ) : (
                 <p className="py-8 text-sm text-muted-foreground">
