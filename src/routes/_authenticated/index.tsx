@@ -1,4 +1,8 @@
 import { useState } from "react";
+import { usePrazos, useRelogioSP } from "@/hooks/use-prazos";
+import { resumoPrazos } from "@/lib/prazos";
+import { PrazosResumo } from "@/components/hub/prazos/PrazosResumo";
+import { PrazoEditor } from "@/components/hub/prazos/PrazoEditor";
 import { useProcessos } from "@/hooks/use-processos";
 import { estaArquivado } from "@/lib/processos";
 import { ProcessosWorkspace } from "@/components/hub/processos/ProcessosWorkspace";
@@ -43,6 +47,10 @@ export const Route = createFileRoute("/_authenticated/")({
 
 function Dashboard() {
   const processos = useProcessos();
+  const prazos = usePrazos();
+  const agora = useRelogioSP();
+  const resumo = resumoPrazos(prazos.data ?? [], agora);
+  const [novoPrazo, setNovoPrazo] = useState(false);
   const [novoProcesso, setNovoProcesso] = useState(false);
   const ativos = processos.data?.filter((p) => !estaArquivado(p)).length;
   const today = new Date().toLocaleDateString("pt-BR", {
@@ -73,9 +81,10 @@ function Dashboard() {
             <Link to="/agenda" className="rounded-md border border-input px-3.5 py-2 text-sm">
               Agenda (em construção)
             </Link>
-            <Link to="/prazos" className="rounded-md border border-input px-3.5 py-2 text-sm">
-              Prazos (em construção)
-            </Link>
+            <Button variant="outline" onClick={() => setNovoPrazo(true)}>
+              <ListPlus className="h-4 w-4" />
+              Novo prazo / tarefa
+            </Button>
             <Link to="/financeiro" className="rounded-md border border-input px-3.5 py-2 text-sm">
               Financeiro (em construção)
             </Link>
@@ -89,8 +98,26 @@ function Dashboard() {
           value={processos.isError ? "Indisponível" : ativos === undefined ? "…" : String(ativos)}
           icon={Scale}
         />
-        <Stat label="Prazos hoje" value="—" hint="Módulo em construção" icon={AlarmClock} />
-        <Stat label="Próximos 7 dias" value="—" hint="Módulo em construção" icon={CalendarRange} />
+        <Stat
+          label="Prazos e tarefas hoje"
+          value={
+            prazos.isError ? "Indisponível" : prazos.isPending ? "…" : String(resumo.hoje.length)
+          }
+          hint="Pendências com vencimento hoje"
+          icon={AlarmClock}
+        />
+        <Stat
+          label="Próximos 7 dias"
+          value={
+            prazos.isError
+              ? "Indisponível"
+              : prazos.isPending
+                ? "…"
+                : String(resumo.proximos.length)
+          }
+          hint="Após hoje · prazos e tarefas abertos"
+          icon={CalendarRange}
+        />
         <Stat
           label="Recebido no mês"
           value="—"
@@ -100,7 +127,7 @@ function Dashboard() {
         />
         <Stat label="A receber" value="—" hint="Módulo em construção" icon={Hourglass} />
         <Stat
-          label="Vencido"
+          label="Financeiro vencido"
           value="—"
           hint="Módulo em construção"
           icon={AlertTriangle}
@@ -108,6 +135,7 @@ function Dashboard() {
         />
       </div>
 
+      {novoPrazo && <PrazoEditor prazo={null} onClose={() => setNovoPrazo(false)} />}
       <ProcessosWorkspace dashboard />
       {novoProcesso && (
         <ProcessoEditor
@@ -148,11 +176,7 @@ function Dashboard() {
             </Link>
           }
         >
-          <Empty
-            icon={ListChecks}
-            title="Controle de prazos em construção"
-            text="Os prazos ainda não são consultados pelo aplicativo. Continue acompanhando os vencimentos no seu controle atual."
-          />
+          <PrazosResumo />
         </Panel>
       </div>
     </div>

@@ -3,6 +3,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useOpcoesProcesso } from "@/hooks/use-processos";
+import { usePrazos } from "@/hooks/use-prazos";
+import { prazoAberto } from "@/lib/prazos";
 import { useProfile } from "@/hooks/use-profile";
 import {
   STATUS,
@@ -31,6 +33,7 @@ export function ProcessoEditor({
   onSaved: (id: string) => void;
 }) {
   const qc = useQueryClient();
+  const prazos = usePrazos();
   const { data: perfil } = useProfile();
   const [v, setV] = useState<FormProcesso>(() => {
     const inicial = formularioProcesso(processo ?? undefined);
@@ -54,6 +57,7 @@ export function ProcessoEditor({
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["processos"] }),
         qc.invalidateQueries({ queryKey: ["clientes"] }),
+        qc.invalidateQueries({ queryKey: ["prazos"] }),
       ]);
       toast.success(processo ? "Processo atualizado." : "Processo cadastrado.");
       onSaved(id);
@@ -70,7 +74,7 @@ export function ProcessoEditor({
       (v.status === "concluido" || v.status === "encerrado") &&
       processo?.status !== v.status &&
       !window.confirm(
-        "Este processo será movido para Arquivados, preservando os clientes e o histórico. Prazos e financeiro ainda não estão implementados; confira suas pendências externas. Continuar?",
+        "Este processo será movido para Arquivados, preservando os clientes e o histórico. Os prazos pendentes serão preservados e continuarão visíveis no controle de prazos. Confira também suas pendências financeiras externas. Continuar?",
       )
     )
       return;
@@ -89,6 +93,14 @@ export function ProcessoEditor({
             Campos com * são obrigatórios. Acompanhamento e movimentações manuais.
           </DialogDescription>
         </DialogHeader>
+        {processo &&
+          prazos.data &&
+          prazos.data.some((p) => p.processo_id === processo.id && prazoAberto(p)) && (
+            <p className="rounded-md bg-muted p-3 text-sm">
+              Este processo possui prazos ou tarefas pendentes. Arquivá-lo não conclui essas
+              pendências.
+            </p>
+          )}
         <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
           <fieldset disabled={salvar.isPending} className="contents">
             <Field label="Título / identificação interna *" className="sm:col-span-2">

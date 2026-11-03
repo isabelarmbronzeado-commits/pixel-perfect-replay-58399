@@ -8,6 +8,81 @@ export type Database = {
   };
   public: {
     Tables: {
+      prazos: {
+        Row: {
+          id: string;
+          titulo: string;
+          descricao: string | null;
+          tipo: "prazo" | "tarefa";
+          processo_id: string | null;
+          responsavel_id: string | null;
+          data_vencimento: string;
+          hora_vencimento: string | null;
+          prioridade: "baixa" | "normal" | "alta" | "urgente";
+          status: "pendente" | "em_andamento" | "concluido" | "cancelado";
+          lembrete_dias: number;
+          concluido_em: string | null;
+          concluido_por: string | null;
+          created_by: string | null;
+          created_at: string;
+          updated_by: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          titulo: string;
+          descricao?: string | null;
+          tipo?: "prazo" | "tarefa";
+          processo_id?: string | null;
+          responsavel_id?: string | null;
+          data_vencimento: string;
+          hora_vencimento?: string | null;
+          prioridade?: "baixa" | "normal" | "alta" | "urgente";
+          status?: "pendente" | "em_andamento" | "concluido" | "cancelado";
+          lembrete_dias?: number;
+          concluido_em?: string | null;
+          concluido_por?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          titulo?: string;
+          descricao?: string | null;
+          tipo?: "prazo" | "tarefa";
+          processo_id?: string | null;
+          responsavel_id?: string | null;
+          data_vencimento?: string;
+          hora_vencimento?: string | null;
+          prioridade?: "baixa" | "normal" | "alta" | "urgente";
+          status?: "pendente" | "em_andamento" | "concluido" | "cancelado";
+          lembrete_dias?: number;
+          concluido_em?: string | null;
+          concluido_por?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "prazos_processo_id_fkey";
+            columns: ["processo_id"];
+            isOneToOne: false;
+            referencedRelation: "processos";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "prazos_responsavel_id_fkey";
+            columns: ["responsavel_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       clientes: {
         Row: {
           created_at: string;

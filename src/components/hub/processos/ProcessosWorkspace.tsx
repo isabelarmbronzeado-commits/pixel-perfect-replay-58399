@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArchiveRestore, Eye, Pencil, Plus, Scale } from "lucide-react";
 import { toast } from "sonner";
+import { usePrazos } from "@/hooks/use-prazos";
+import { prazoAberto, ordenarPrazos } from "@/lib/prazos";
+import { formatarData } from "@/lib/documento";
 import { useProcessos } from "@/hooks/use-processos";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -27,6 +30,7 @@ export function ProcessosWorkspace({
 }) {
   const qc = useQueryClient();
   const q = useProcessos();
+  const prazos = usePrazos();
   const [f, setF] = useState(filtrosVazios);
   const [editor, setEditor] = useState<{ processo: Processo | null } | null>(null);
   const [aberto, setAberto] = useState<string | null>(initialId ?? null);
@@ -35,6 +39,13 @@ export function ProcessosWorkspace({
   }, [initialId]);
   const detalhes = q.data?.find((p) => p.id === aberto);
   const registros = q.data ?? [];
+  const proximosPrazos = new Map<string, NonNullable<typeof prazos.data>[number]>();
+  for (const prazo of (prazos.data ?? [])
+    .filter((p) => p.tipo === "prazo" && prazoAberto(p))
+    .sort(ordenarPrazos)) {
+    if (prazo.processo_id && !proximosPrazos.has(prazo.processo_id))
+      proximosPrazos.set(prazo.processo_id, prazo);
+  }
   const lista = filtrarProcessos(registros, f, arquivados);
   const reabrir = useMutation({
     mutationFn: async (p: Processo) => {
@@ -208,6 +219,7 @@ export function ProcessosWorkspace({
                     "Tribunal / vara",
                     "Responsável",
                     "Status",
+                    "Próximo prazo",
                     "Ações",
                   ].map((label) => (
                     <th key={label} scope="col" className="px-2 py-3">
@@ -244,6 +256,26 @@ export function ProcessosWorkspace({
                     </td>
                     <td className="px-2 py-3">
                       <span className="rounded bg-muted px-2 py-1 text-xs">{STATUS[p.status]}</span>
+                    </td>
+                    <td className="px-2 py-3 text-xs">
+                      {prazos.isError ? (
+                        "Indisponível"
+                      ) : prazos.isPending ? (
+                        "Carregando…"
+                      ) : proximosPrazos.get(p.id) ? (
+                        <>
+                          <p>
+                            {formatarData(proximosPrazos.get(p.id)!.data_vencimento)} ·{" "}
+                            {proximosPrazos.get(p.id)!.hora_vencimento?.slice(0, 5) ||
+                              "Dia inteiro"}
+                          </p>
+                          <p className="text-muted-foreground">
+                            {proximosPrazos.get(p.id)!.titulo}
+                          </p>
+                        </>
+                      ) : (
+                        "Sem prazo pendente"
+                      )}
                     </td>
                     <td className="px-2 py-3">
                       <div className="flex gap-1">
@@ -287,7 +319,7 @@ export function ProcessosWorkspace({
           </div>
         )}
         <p className="mt-3 text-xs text-muted-foreground">
-          Prazos e financeiro serão conectados nas próximas etapas.
+          Prazos com data final informada manualmente. Financeiro será conectado na próxima etapa.
         </p>
       </Panel>
       {editor && (

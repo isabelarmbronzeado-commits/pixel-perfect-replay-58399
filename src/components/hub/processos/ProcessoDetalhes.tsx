@@ -12,6 +12,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { PrazosWorkspace } from "@/components/hub/prazos/PrazosWorkspace";
 import { ProcessoDocumentos } from "./ProcessoDocumentos";
 
 export function ProcessoDetalhes({
@@ -87,6 +88,8 @@ export function ProcessoDetalhes({
           <Historico processoId={p.id} />
         ) : aba === "documentos" ? (
           <ProcessoDocumentos processoId={p.id} />
+        ) : aba === "prazos" ? (
+          <PrazosWorkspace processoId={p.id} />
         ) : (
           <p className="rounded-md bg-muted p-4 text-sm">
             Este módulo ainda está em construção. Nenhum registro de {aba} é consultado ou criado
