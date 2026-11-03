@@ -1,0 +1,361 @@
+import { useRef, useState, type FormEvent } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { useProcessos, useOpcoesProcesso } from "@/hooks/use-processos";
+import { useProfile } from "@/hooks/use-profile";
+import {
+  formCompromisso,
+  validarCompromisso,
+  erroAgenda,
+  TIPO_COMPROMISSO,
+  STATUS_COMPROMISSO,
+  type Compromisso,
+  type FormCompromisso,
+} from "@/lib/agenda";
+import { Button, Field, inputCls } from "@/components/hub/forms";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+export function CompromissoEditor({
+  compromisso,
+  onClose,
+  dia,
+  processoId = "",
+}: {
+  compromisso: Compromisso | null;
+  onClose: () => void;
+  dia?: string;
+  processoId?: string;
+}) {
+  const qc = useQueryClient();
+  const perfil = useProfile();
+  const processos = useProcessos();
+  const opcoes = useOpcoesProcesso();
+  const chave = useRef(compromisso?.id ?? crypto.randomUUID());
+  const [v, setV] = useState<FormCompromisso>(() => {
+    const f = formCompromisso(compromisso ?? undefined, dia, processoId);
+    if (!compromisso) f.responsavel_id = perfil.data?.profile?.id ?? "";
+    return f;
+  });
+  const [erro, setErro] = useState<string | null>(null);
+  const salvar = useMutation({
+    mutationFn: async () => {
+      const row = {
+        ...v,
+        id: chave.current,
+        titulo: v.titulo.trim(),
+        descricao: v.descricao.trim() || null,
+        local: v.local.trim() || null,
+        link: v.link.trim() || null,
+        processo_id: v.processo_id || null,
+        cliente_id: v.cliente_id || null,
+        responsavel_id: v.responsavel_id || null,
+        inicio_hora: v.dia_inteiro ? null : v.inicio_hora,
+        fim_hora: v.dia_inteiro ? null : v.fim_hora,
+      };
+      const { data, error } = compromisso
+        ? await supabase
+            .from("compromissos")
+            .update(row)
+            .eq("id", compromisso.id)
+            .select("id")
+            .single()
+        : await supabase
+            .from("compromissos")
+            .upsert(row, { onConflict: "id" })
+            .select("id")
+            .single();
+      if (error || !data) throw error ?? new Error("Registro indisponível");
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["agenda"] });
+      toast.success(
+        compromisso ? "Compromisso atualizado." : "Compromisso cadastrado na agenda interna.",
+      );
+      onClose();
+    },
+    onError: (e) => setErro(erroAgenda(e)),
+  });
+  const set = (key: keyof FormCompromisso, value: string | number | boolean) =>
+    setV((old) => ({ ...old, [key]: value }));
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (salvar.isPending) return;
+    const msg = validarCompromisso(v);
+    setErro(msg);
+    if (msg) return;
+    if (
+      v.status === "cancelado" &&
+      compromisso?.status !== "cancelado" &&
+      !window.confirm(
+        "Cancelar o compromisso? Ele será preservado no histórico e poderá ser reagendado.",
+      )
+    )
+      return;
+    salvar.mutate();
+  }
+  return (
+    <Dialog open onOpenChange={(o) => !o && !salvar.isPending && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>{compromisso ? "Editar compromisso" : "Novo compromisso"}</DialogTitle>
+          <DialogDescription>
+            Horários em America/Sao_Paulo. O registro será salvo na agenda interna; a sincronização
+            com Google Agenda ainda está pendente.
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
+          <fieldset disabled={salvar.isPending} className="contents">
+            <Field label="Título *" className="sm:col-span-2">
+              <input
+                required
+                maxLength={250}
+                className={inputCls}
+                value={v.titulo}
+                onChange={(e) => set("titulo", e.target.value)}
+              />
+            </Field>
+            <Field label="Tipo">
+              <select
+                className={inputCls}
+                value={v.tipo}
+                onChange={(e) => set("tipo", e.target.value)}
+              >
+                {Object.entries(TIPO_COMPROMISSO).map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Status">
+              <select
+                className={inputCls}
+                value={v.status}
+                onChange={(e) => set("status", e.target.value)}
+              >
+                {Object.entries(STATUS_COMPROMISSO).map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <label className="flex items-center gap-2 text-sm sm:col-span-2">
+              <input
+                type="checkbox"
+                checked={v.dia_inteiro}
+                onChange={(e) =>
+                  setV((old) => ({
+                    ...old,
+                    dia_inteiro: e.target.checked,
+                    lembrete_minutos:
+                      e.target.checked && old.lembrete_minutos !== 1440 ? 0 : old.lembrete_minutos,
+                  }))
+                }
+              />
+              Dia inteiro
+            </label>
+            <Field label="Data inicial *">
+              <input
+                required
+                type="date"
+                className={inputCls}
+                value={v.inicio_data}
+                onChange={(e) => {
+                  const d = e.target.value;
+                  setV((old) => ({
+                    ...old,
+                    inicio_data: d,
+                    fim_data: old.fim_data < d ? d : old.fim_data,
+                  }));
+                }}
+              />
+            </Field>
+            <Field label={v.dia_inteiro ? "Último dia (inclusive) *" : "Data final *"}>
+              <input
+                required
+                type="date"
+                className={inputCls}
+                value={v.fim_data}
+                onChange={(e) => set("fim_data", e.target.value)}
+              />
+            </Field>
+            {!v.dia_inteiro && (
+              <>
+                <Field label="Horário inicial *">
+                  <input
+                    required
+                    type="time"
+                    step={60}
+                    className={inputCls}
+                    value={v.inicio_hora}
+                    onChange={(e) => set("inicio_hora", e.target.value)}
+                  />
+                </Field>
+                <Field label="Horário final *">
+                  <input
+                    required
+                    type="time"
+                    step={60}
+                    className={inputCls}
+                    value={v.fim_hora}
+                    onChange={(e) => set("fim_hora", e.target.value)}
+                  />
+                </Field>
+              </>
+            )}
+            <Field label="Local">
+              <input
+                maxLength={500}
+                className={inputCls}
+                value={v.local}
+                onChange={(e) => set("local", e.target.value)}
+                placeholder="Ex.: Fórum Criminal ou atendimento remoto"
+              />
+            </Field>
+            <Field label="Link da reunião / audiência">
+              <input
+                type="url"
+                className={inputCls}
+                value={v.link}
+                onChange={(e) => set("link", e.target.value)}
+                placeholder="https://…"
+              />
+            </Field>
+            <Field label="Processo (opcional)">
+              <select
+                className={inputCls}
+                value={v.processo_id}
+                onChange={(e) => set("processo_id", e.target.value)}
+              >
+                <option value="">Sem processo vinculado</option>
+                {processos.data?.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.numero || p.titulo}
+                    {p.arquivado ? " (arquivado)" : ""}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Cliente (opcional)">
+              <select
+                className={inputCls}
+                value={v.cliente_id}
+                onChange={(e) => set("cliente_id", e.target.value)}
+              >
+                <option value="">Sem cliente vinculado</option>
+                {opcoes.data?.clientes.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nome}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Responsável">
+              <select
+                className={inputCls}
+                value={v.responsavel_id}
+                onChange={(e) => set("responsavel_id", e.target.value)}
+              >
+                <option value="">Não definido</option>
+                {opcoes.data?.pessoas
+                  .filter((p) => p.ativo || p.id === v.responsavel_id)
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.nome_completo || p.email}
+                    </option>
+                  ))}
+              </select>
+            </Field>
+            <Field label="Lembrete no aplicativo">
+              <select
+                className={inputCls}
+                value={v.dia_inteiro && v.lembrete_minutos !== 1440 ? 0 : v.lembrete_minutos}
+                onChange={(e) => set("lembrete_minutos", Number(e.target.value))}
+              >
+                {(v.dia_inteiro
+                  ? [
+                      [0, "No próprio dia"],
+                      [1440, "Um dia antes"],
+                    ]
+                  : [
+                      [0, "Sem antecedência"],
+                      [15, "15 minutos antes"],
+                      [30, "30 minutos antes"],
+                      [60, "Uma hora antes"],
+                      [1440, "Um dia antes"],
+                    ]
+                ).map(([n, label]) => (
+                  <option key={n} value={n}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Descrição / observações" className="sm:col-span-2">
+              <textarea
+                rows={3}
+                maxLength={10000}
+                className={inputCls}
+                value={v.descricao}
+                onChange={(e) => set("descricao", e.target.value)}
+              />
+            </Field>
+            {compromisso?.prazo_id && (
+              <p className="rounded-md bg-muted p-3 text-xs sm:col-span-2">
+                Este compromisso foi criado a partir de um prazo. Alterar datas ou status aqui não
+                altera o prazo original, e vice-versa.
+              </p>
+            )}
+          </fieldset>
+          {(opcoes.isError || processos.isError) && (
+            <p role="alert" className="text-sm text-destructive sm:col-span-2">
+              Não foi possível carregar vínculos.{" "}
+              <button
+                type="button"
+                className="underline"
+                onClick={() => {
+                  opcoes.refetch();
+                  processos.refetch();
+                }}
+              >
+                Tentar novamente
+              </button>
+            </p>
+          )}
+          {erro && (
+            <p
+              role="alert"
+              className="rounded-md bg-destructive/10 p-3 text-sm text-destructive sm:col-span-2"
+            >
+              {erro}
+            </p>
+          )}
+          <div className="flex justify-end gap-2 sm:col-span-2">
+            <Button variant="outline" disabled={salvar.isPending} onClick={onClose}>
+              Voltar
+            </Button>
+            <Button
+              type="submit"
+              disabled={
+                salvar.isPending ||
+                !opcoes.data ||
+                opcoes.isError ||
+                processos.isPending ||
+                processos.isError
+              }
+            >
+              {salvar.isPending ? "Salvando…" : "Salvar compromisso"}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
