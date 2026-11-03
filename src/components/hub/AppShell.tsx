@@ -11,6 +11,7 @@ import {
   CalendarDays,
   ListChecks,
   Wallet,
+  Calculator,
   Archive,
   Settings,
   Search,
@@ -28,6 +29,7 @@ const NAV = [
   { to: "/agenda", label: "Agenda", icon: CalendarDays },
   { to: "/prazos", label: "Prazos e tarefas", icon: ListChecks },
   { to: "/financeiro", label: "Financeiro", icon: Wallet },
+  { to: "/orcamentos", label: "Calculadora de orçamentos", icon: Calculator },
   { to: "/arquivados", label: "Arquivados", icon: Archive },
   { to: "/configuracoes", label: "Configurações", icon: Settings },
 ] as const;
