@@ -93,8 +93,9 @@ describe("Consulta protegida da Agenda Jurídica", () => {
     expect((url as URL).searchParams.get("timeMin")).toBe("2026-11-01T03:00:00.000Z");
     expect(init).toMatchObject({
       method: "GET",
-      redirect: "error",
+      redirect: "manual",
       headers: { "X-Connection-Api-Key": "chave-conexao-ficticia" },
+    expect(init).not.toHaveProperty("cache");
     });
     expect(periodoGoogleSchema.safeParse({ ...periodo, calendarId: "primary" }).success).toBe(
       false,
