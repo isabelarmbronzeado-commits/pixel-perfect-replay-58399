@@ -1,3 +1,17 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+vi.mock("@/hooks/use-agenda", () => ({
+  useAgenda: () => ({ data: [], isError: false, isPending: false }),
+}));
+vi.mock("@/hooks/use-vinculos-google", () => ({
+  useVinculosGoogle: () => ({ data: [], isError: false, isPending: false }),
+}));
+vi.mock("@/lib/agenda-unificada.functions", () => ({
+  salvarAgendaUnificada: vi.fn(),
+  enviarCompromissoGoogle: vi.fn(),
+}));
+vi.mock("./CompromissoEditor", () => ({
+  CompromissoEditor: () => <div>Formulário de edição</div>,
+}));
 vi.mock("./ObservacoesEventoGoogle", () => ({
   ObservacoesEventoGoogle: () => <div>Observações internas</div>,
 }));
@@ -49,9 +63,17 @@ beforeEach(() => {
     ],
   };
 });
+const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function abrir() {
+  return render(
+    <QueryClientProvider client={cliente}>
+      <GoogleAgendaPanel />
+    </QueryClientProvider>,
+  );
+}
 describe("Eventos reais do Google na agenda", () => {
-  it("apresenta evento no calendário e permite consultar detalhes sem editar", () => {
-    render(<GoogleAgendaPanel />);
+  it("apresenta evento no calendário e permite consultar detalhes e abrir edição", () => {
+    abrir();
     expect(screen.getByRole("table")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /14:00.*Audiência de teste/ }));
     expect(screen.getByRole("dialog")).toHaveTextContent("Levar documentos");
@@ -59,7 +81,8 @@ describe("Eventos reais do Google na agenda", () => {
       "href",
       "https://calendar.google.com/calendar/event?eid=teste",
     );
-    expect(screen.queryByRole("button", { name: "Salvar" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Editar compromisso" }));
+    expect(screen.getByText("Formulário de edição")).toBeInTheDocument();
   });
   it("mostra falha de configuração sem anunciar agenda livre", () => {
     mock.resultado = {
@@ -67,7 +90,7 @@ describe("Eventos reais do Google na agenda", () => {
       codigo: "CONFIGURACAO_PENDENTE",
       mensagem: "Faltam as credenciais de servidor",
     };
-    render(<GoogleAgendaPanel />);
+    abrir();
     expect(screen.getByRole("alert")).toHaveTextContent("Faltam as credenciais");
     expect(screen.queryByText("Nenhum evento nesta seleção")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
@@ -75,11 +98,15 @@ describe("Eventos reais do Google na agenda", () => {
   });
   it("só apresenta lista vazia depois de uma consulta concluída e oculta resultado antigo durante atualização", () => {
     mock.resultado = { ok: true, consultadoEm: "2026-11-03T15:00:00Z", eventos: [] };
-    const view = render(<GoogleAgendaPanel />);
+    const view = abrir();
     fireEvent.click(screen.getByRole("button", { name: "Lista" }));
     expect(screen.getByText("Nenhum evento nesta seleção")).toBeInTheDocument();
     mock.pendente = true;
-    view.rerender(<GoogleAgendaPanel />);
+    view.rerender(
+      <QueryClientProvider client={cliente}>
+        <GoogleAgendaPanel />
+      </QueryClientProvider>,
+    );
     expect(screen.getByRole("status")).toHaveTextContent("Consultando os eventos reais");
     expect(screen.queryByText("Nenhum evento nesta seleção")).not.toBeInTheDocument();
   });

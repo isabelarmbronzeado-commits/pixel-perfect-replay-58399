@@ -63,7 +63,7 @@ export async function carregarAgendaJuridica(
         timeZone: "America/Sao_Paulo",
         maxResults: "250",
         fields:
-          "kind,items(id,status,summary,description,location,htmlLink,hangoutLink,start,end,conferenceData(entryPoints)),nextPageToken",
+          "kind,items(id,etag,recurringEventId,status,summary,description,location,htmlLink,hangoutLink,start,end,conferenceData(entryPoints)),nextPageToken",
         ...(token ? { pageToken: token } : {}),
       }).toString();
       etapa = "REDE";
@@ -133,7 +133,9 @@ export async function carregarAgendaJuridica(
     );
   } catch (erro) {
     const e = erro as { name?: string; message?: string };
-    console.error(`[google-agenda] etapa=${etapa} ${e?.name ?? "Erro"}: ${String(e?.message ?? "").slice(0, 200)}`);
+    console.error(
+      `[google-agenda] etapa=${etapa} ${e?.name ?? "Erro"}: ${String(e?.message ?? "").slice(0, 200)}`,
+    );
     if (controller.signal.aborted)
       return falha(
         "TEMPO_ESGOTADO",

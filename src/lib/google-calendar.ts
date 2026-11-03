@@ -17,6 +17,8 @@ export const periodoGoogleSchema = z
 export type PeriodoGoogle = z.infer<typeof periodoGoogleSchema>;
 export type EventoGoogle = {
   id: string;
+  etag?: string;
+  recorrente?: boolean;
   titulo: string;
   descricao: string;
   local: string;
@@ -37,7 +39,9 @@ const quando = z.object({
   dateTime: z.string().optional(),
   timeZone: z.string().optional(),
 });
-const eventoSchema = z.object({
+export const eventoGoogleSchema = z.object({
+  etag: z.string().optional(),
+  recurringEventId: z.string().optional(),
   id: z.string(),
   status: z.string().optional(),
   summary: z.string().optional(),
@@ -58,7 +62,7 @@ const eventoSchema = z.object({
 export const paginaGoogleSchema = z
   .object({
     kind: z.literal("calendar#events").optional(),
-    items: z.array(eventoSchema).optional(),
+    items: z.array(eventoGoogleSchema).optional(),
     nextPageToken: z.string().optional(),
   })
   .refine(
@@ -113,7 +117,7 @@ export const urlHttps = (valor: string | undefined) => {
     return null;
   }
 };
-export function normalizarEventoGoogle(e: z.infer<typeof eventoSchema>): EventoGoogle | null {
+export function normalizarEventoGoogle(e: z.infer<typeof eventoGoogleSchema>): EventoGoogle | null {
   if (e.status === "cancelled") return null;
   if (!e.start || !e.end) throw new Error("Evento sem intervalo");
   let inicio_data: string,
@@ -143,11 +147,17 @@ export function normalizarEventoGoogle(e: z.infer<typeof eventoSchema>): EventoG
     fim_data = b.dia;
     fim_hora = b.hora;
   }
+  const audiencia = (e.description ?? "").match(
+    /(?:^|\n)Link da audiência: (https?:\/\/[^\s<>]+)\s*$/,
+  )?.[1];
   const link = urlHttps(e.htmlLink);
   return {
     id: e.id,
+    ...(e.etag ? { etag: e.etag } : {}),
+    ...(e.recurringEventId ? { recorrente: true } : {}),
     titulo: e.summary?.trim() || "(Sem título)",
     descricao: (e.description ?? "")
+      .replace(/(?:^|\n)Link da audiência: https?:\/\/[^\s<>]+\s*$/, "")
       .replace(/<br\s*\/?>/gi, "\n")
       .replace(/<\/(p|div)>/gi, "\n")
       .replace(/<[^>]*>/g, "")
@@ -167,10 +177,14 @@ export function normalizarEventoGoogle(e: z.infer<typeof eventoSchema>): EventoG
       link && ["calendar.google.com", "www.google.com"].includes(new URL(link).hostname)
         ? link
         : null,
-    reuniao: urlHttps(
-      e.hangoutLink ??
-        e.conferenceData?.entryPoints?.find((p) => p.entryPointType === "video")?.uri,
-    ),
+    reuniao:
+      audiencia && /^http:\/\//.test(audiencia)
+        ? audiencia
+        : urlHttps(
+            audiencia ??
+              e.hangoutLink ??
+              e.conferenceData?.entryPoints?.find((p) => p.entryPointType === "video")?.uri,
+          ),
   };
 }
 export function eventoGoogleNoDia(e: EventoGoogle, dia: string) {

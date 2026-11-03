@@ -1,10 +1,15 @@
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
-import { AgendaWorkspace } from "./AgendaWorkspace";
+
 import { AgendaResumo } from "./AgendaResumo";
 import type { Compromisso } from "@/lib/agenda";
-const mock = vi.hoisted(() => ({ dados: [] as Compromisso[], erro: false, refetch: vi.fn() }));
+const mock = vi.hoisted(() => ({
+  dados: [] as Compromisso[],
+  erro: false,
+  erroGoogle: false,
+  refetch: vi.fn(),
+}));
 vi.mock("@/hooks/use-agenda", () => ({
   useAgenda: () => ({
     data: mock.dados,
@@ -22,9 +27,31 @@ vi.mock("./CompromissoEditor", () => ({ CompromissoEditor: () => <div>Editor abe
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
 }));
+vi.mock("@/hooks/use-vinculos-google", () => ({
+  useVinculosGoogle: () => ({ data: [], isError: false }),
+}));
+vi.mock("@/hooks/use-google-agenda", () => ({
+  useGoogleAgenda: () => ({
+    isPending: false,
+    isError: mock.erroGoogle,
+    refetch: mock.refetch,
+    data: {
+      ok: true,
+      eventos: [
+        {
+          id: "google",
+          titulo: "Evento no Google",
+          inicio_data: "2026-11-03",
+          inicio_hora: "14:00:00",
+        },
+      ],
+    },
+  }),
+}));
 afterEach(cleanup);
 beforeEach(() => {
   mock.erro = false;
+  mock.erroGoogle = false;
   mock.dados = [
     {
       id: "um",
@@ -56,7 +83,7 @@ beforeEach(() => {
     },
   ] as Compromisso[];
 });
-function abrir(ui = <AgendaWorkspace />) {
+function abrir(ui = <AgendaResumo />) {
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -65,34 +92,29 @@ function abrir(ui = <AgendaWorkspace />) {
     </QueryClientProvider>,
   );
 }
-describe("Agenda do escritório", () => {
-  it("alterna mês e dia, filtra por status e abre o editor", () => {
+describe("Resumo da agenda unificada", () => {
+  it("mostra os eventos do Google e os registros ainda pendentes sem listar cancelados", () => {
     abrir();
-    expect(screen.getByRole("table")).toBeInTheDocument();
-    expect(screen.queryByText("Reunião cancelada")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Dia" }));
+    expect(screen.getByText("Compromissos de hoje (2)")).toBeInTheDocument();
+    expect(screen.getByText(/Evento no Google/)).toBeInTheDocument();
     expect(screen.getByText("Audiência de instrução")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Filtrar status da agenda"), {
-      target: { value: "cancelado" },
-    });
-    expect(screen.getByText("Reunião cancelada")).toBeInTheDocument();
-    expect(screen.queryByText("Audiência de instrução")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Editar" }));
-    expect(screen.getByText("Editor aberto")).toBeInTheDocument();
+    expect(screen.getByText("Pendente de envio ao Google")).toBeInTheDocument();
+    expect(screen.queryByText("Reunião cancelada")).not.toBeInTheDocument();
   });
-  it("não apresenta falha no banco como agenda livre", () => {
-    mock.erro = true;
+  it("não apresenta falha do Google como agenda livre", () => {
+    mock.erroGoogle = true;
     abrir();
-    expect(screen.getByRole("alert")).toHaveTextContent("0009_agenda.sql");
-    expect(screen.queryByRole("table")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByText(/Nenhum compromisso/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Atualizar agenda" }));
     expect(mock.refetch).toHaveBeenCalled();
   });
-  it("resume no painel apenas os compromissos agendados de hoje", () => {
-    abrir(<AgendaResumo />);
-    expect(screen.getByText("Compromissos de hoje (1)")).toBeInTheDocument();
-    expect(screen.getByText(/09:00 · Audiência/)).toBeInTheDocument();
-    expect(screen.queryByText("Reunião cancelada")).not.toBeInTheDocument();
-    expect(screen.getByText("Lembrete ativo")).toBeInTheDocument();
+  it("avisa se não for possível conferir os pendentes locais", () => {
+    mock.erro = true;
+    abrir();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "pendentes do hub não puderam ser conferidos",
+    );
+    expect(screen.getByText(/Evento no Google/)).toBeInTheDocument();
   });
 });

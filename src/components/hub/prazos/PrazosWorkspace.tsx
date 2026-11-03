@@ -1,3 +1,4 @@
+import { enviarCompromissoGoogle } from "@/lib/agenda-unificada.functions";
 import { StatusBadge } from "@/components/hub/StatusBadge";
 import { statusClasses } from "@/lib/status";
 import { toast } from "sonner";
@@ -46,15 +47,21 @@ export function PrazosWorkspace({
     mutationFn: async (id: string) => {
       const { data, error } = await supabase.rpc("agenda_criar_do_prazo", { p_prazo: id });
       if (error) throw error;
-      return data;
+      const r = await enviarCompromissoGoogle({ data: { id: data } });
+      if (!r.ok) throw new Error(r.mensagem);
+      return r;
     },
-    onSuccess: () => {
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ["google-agenda"] });
+      qc.invalidateQueries({ queryKey: ["agenda-vinculos"] });
       qc.invalidateQueries({ queryKey: ["agenda"] });
-      toast.success(
-        "Compromisso disponível na agenda interna. Datas e status são alterados separadamente do prazo.",
-      );
+      toast.success(r.mensagem);
     },
-    onError: (e) => toast.error(erroAgenda(e)),
+    onError: (e) => {
+      qc.invalidateQueries({ queryKey: ["agenda"] });
+      qc.invalidateQueries({ queryKey: ["agenda-vinculos"] });
+      toast.error(e instanceof Error ? e.message : erroAgenda(e));
+    },
   });
   const q = usePrazos();
   const agora = useRelogioSP();
@@ -201,7 +208,7 @@ export function PrazosWorkspace({
                 onClick={() => adicionarAgenda.mutate(p.id)}
               >
                 <CalendarDays className="h-4 w-4" />
-                Adicionar à agenda interna
+                Adicionar à agenda
               </Button>
               <Button
                 disabled={alterar.isPending}
@@ -395,7 +402,8 @@ export function PrazosWorkspace({
       )}
       <p className="rounded-md bg-muted p-3 text-sm">
         Lembretes aparecem dentro do aplicativo enquanto você o usa. Não há envio por e-mail ou
-        WhatsApp. A conexão com Google Agenda será feita em outra etapa.
+        WhatsApp. Use Adicionar à agenda para criar o compromisso no Google; o controle do prazo
+        permanece independente.
       </p>
       {processoId ? (
         conteudo

@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { salvarAgendaUnificada } from "@/lib/agenda-unificada.functions";
 import { useProcessos, useOpcoesProcesso } from "@/hooks/use-processos";
 import { useProfile } from "@/hooks/use-profile";
 import {
@@ -26,11 +26,15 @@ export function CompromissoEditor({
   onClose,
   dia,
   processoId = "",
+  googleId,
+  etag,
 }: {
   compromisso: Compromisso | null;
   onClose: () => void;
   dia?: string;
   processoId?: string;
+  googleId?: string;
+  etag?: string;
 }) {
   const qc = useQueryClient();
   const perfil = useProfile();
@@ -45,41 +49,29 @@ export function CompromissoEditor({
   const [erro, setErro] = useState<string | null>(null);
   const salvar = useMutation({
     mutationFn: async () => {
-      const row = {
-        ...v,
-        id: chave.current,
-        titulo: v.titulo.trim(),
-        descricao: v.descricao.trim() || null,
-        local: v.local.trim() || null,
-        link: v.link.trim() || null,
-        processo_id: v.processo_id || null,
-        cliente_id: v.cliente_id || null,
-        responsavel_id: v.responsavel_id || null,
-        inicio_hora: v.dia_inteiro ? null : v.inicio_hora,
-        fim_hora: v.dia_inteiro ? null : v.fim_hora,
-      };
-      const { data, error } = compromisso
-        ? await supabase
-            .from("compromissos")
-            .update(row)
-            .eq("id", compromisso.id)
-            .select("id")
-            .single()
-        : await supabase
-            .from("compromissos")
-            .upsert(row, { onConflict: "id" })
-            .select("id")
-            .single();
-      if (error || !data) throw error ?? new Error("Registro indisponível");
+      const resultado = await salvarAgendaUnificada({
+        data: {
+          id: chave.current,
+          dados: v,
+          ...(googleId ? { googleId } : {}),
+          ...(etag ? { etag } : {}),
+        },
+      });
+      if (!resultado.ok) {
+        qc.invalidateQueries({ queryKey: ["agenda"] });
+        qc.invalidateQueries({ queryKey: ["agenda-vinculos"] });
+        throw new Error(resultado.mensagem);
+      }
+      return resultado;
     },
-    onSuccess: () => {
+    onSuccess: (resultado) => {
       qc.invalidateQueries({ queryKey: ["agenda"] });
-      toast.success(
-        compromisso ? "Compromisso atualizado." : "Compromisso cadastrado na agenda interna.",
-      );
+      qc.invalidateQueries({ queryKey: ["agenda-vinculos"] });
+      qc.invalidateQueries({ queryKey: ["google-agenda"] });
+      toast.success(resultado.mensagem);
       onClose();
     },
-    onError: (e) => setErro(erroAgenda(e)),
+    onError: (e) => setErro(e instanceof Error ? e.message : erroAgenda(e)),
   });
   const set = (key: keyof FormCompromisso, value: string | number | boolean) =>
     setV((old) => ({ ...old, [key]: value }));
@@ -93,7 +85,7 @@ export function CompromissoEditor({
       v.status === "cancelado" &&
       compromisso?.status !== "cancelado" &&
       !window.confirm(
-        "Cancelar o compromisso? Ele será preservado no histórico e poderá ser reagendado.",
+        "Cancelar este compromisso também na Agenda Jurídica do Google? O histórico e as observações do hub serão preservados.",
       )
     )
       return;
@@ -105,8 +97,8 @@ export function CompromissoEditor({
         <DialogHeader>
           <DialogTitle>{compromisso ? "Editar compromisso" : "Novo compromisso"}</DialogTitle>
           <DialogDescription>
-            Horários em America/Sao_Paulo. O registro será salvo na agenda interna; a sincronização
-            com Google Agenda ainda está pendente.
+            Horários de São Paulo. Salvar também grava o compromisso na Agenda Jurídica do Google. A
+            descrição será visível no Google; use a caixa Observações para anotações internas.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
@@ -273,7 +265,7 @@ export function CompromissoEditor({
                   ))}
               </select>
             </Field>
-            <Field label="Lembrete no aplicativo">
+            <Field label="Lembrete visual no hub">
               <select
                 className={inputCls}
                 value={v.dia_inteiro && v.lembrete_minutos !== 1440 ? 0 : v.lembrete_minutos}
@@ -298,7 +290,7 @@ export function CompromissoEditor({
                 ))}
               </select>
             </Field>
-            <Field label="Descrição / observações" className="sm:col-span-2">
+            <Field label="Descrição (visível no Google Agenda)" className="sm:col-span-2">
               <textarea
                 rows={3}
                 maxLength={10000}
