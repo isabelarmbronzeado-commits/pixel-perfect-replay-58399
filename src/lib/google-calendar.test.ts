@@ -95,9 +95,9 @@ describe("Consulta protegida da Agenda Jurídica", () => {
       method: "GET",
       redirect: "manual",
       headers: { "X-Connection-Api-Key": "chave-conexao-ficticia" },
-    expect(init).not.toHaveProperty("cache");
     });
     expect(periodoGoogleSchema.safeParse({ ...periodo, calendarId: "primary" }).success).toBe(
+    expect(init).not.toHaveProperty("cache");
       false,
     );
     expect(periodoGoogleSchema.safeParse({ ...periodo, fim: "2027-12-01" }).success).toBe(false);
