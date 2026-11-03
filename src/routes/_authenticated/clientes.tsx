@@ -1,3 +1,4 @@
+import { StatusBadge } from "@/components/hub/StatusBadge";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
@@ -123,6 +124,7 @@ function ClientesPage() {
       qc.invalidateQueries({ queryKey: ["opcoes-processo"] });
       qc.invalidateQueries({ queryKey: ["processos"] });
       qc.invalidateQueries({ queryKey: ["financeiro"] });
+      qc.invalidateQueries({ queryKey: ["agenda"] });
     },
     onError: (e: { code?: string }) =>
       setErro(
@@ -237,7 +239,8 @@ function ClientesPage() {
                             search={{ processo: p!.id }}
                             className="rounded border border-border px-1.5 py-0.5 text-xs text-primary hover:bg-muted"
                           >
-                            {p!.numero || p!.titulo} · {STATUS_LABEL[p!.status]}
+                            {p!.numero || p!.titulo} ·{" "}
+                            <StatusBadge status={p!.status}>{STATUS_LABEL[p!.status]}</StatusBadge>
                           </Link>
                         ))}
                       </div>

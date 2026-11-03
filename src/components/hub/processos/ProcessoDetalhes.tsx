@@ -1,3 +1,5 @@
+import { StatusBadge } from "@/components/hub/StatusBadge";
+import { AgendaWorkspace } from "@/components/hub/agenda/AgendaWorkspace";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -32,7 +34,8 @@ export function ProcessoDetalhes({
         <DialogHeader>
           <DialogTitle>{p.titulo}</DialogTitle>
           <DialogDescription>
-            {p.numero || "Sem número informado"} · {STATUS[p.status]}
+            {p.numero || "Sem número informado"} ·{" "}
+            <StatusBadge status={p.status}>{STATUS[p.status]}</StatusBadge>
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Seções do processo">
@@ -91,6 +94,8 @@ export function ProcessoDetalhes({
           <ProcessoDocumentos processoId={p.id} />
         ) : aba === "prazos" ? (
           <PrazosWorkspace processoId={p.id} />
+        ) : aba === "compromissos" ? (
+          <AgendaWorkspace processoId={p.id} />
         ) : aba === "financeiro" ? (
           <FinanceiroWorkspace processoId={p.id} />
         ) : (

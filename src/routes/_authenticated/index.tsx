@@ -1,3 +1,6 @@
+import { PrazosHoje } from "@/components/hub/prazos/PrazosHoje";
+import { AgendaResumo } from "@/components/hub/agenda/AgendaResumo";
+import { CompromissoEditor } from "@/components/hub/agenda/CompromissoEditor";
 import { useFinanceiro } from "@/hooks/use-financeiro";
 import { useProfile } from "@/hooks/use-profile";
 import { resumoFinanceiro, moeda } from "@/lib/financeiro";
@@ -25,11 +28,8 @@ import {
   CalendarPlus,
   ListPlus,
   ReceiptText,
-  CalendarDays,
-  ListChecks,
-  Unplug,
 } from "lucide-react";
-import { Empty, PageHeader, Panel, Stat } from "@/components/hub/kit";
+import { PageHeader, Panel, Stat } from "@/components/hub/kit";
 
 export const Route = createFileRoute("/_authenticated/")({
   head: () => ({
@@ -70,6 +70,8 @@ function Dashboard() {
           ? "…"
           : moeda(centavos);
   const resumo = resumoPrazos(prazos.data ?? [], agora);
+  const [novoCompromisso, setNovoCompromisso] = useState(false);
+  const [prazosHojeAbertos, setPrazosHojeAbertos] = useState(false);
   const [novoPrazo, setNovoPrazo] = useState(false);
   const [novoProcesso, setNovoProcesso] = useState(false);
   const ativos = processos.data?.filter((p) => !estaArquivado(p)).length;
@@ -98,9 +100,10 @@ function Dashboard() {
               <UserPlus className="h-4 w-4" />
               Clientes / novo cadastro
             </Link>
-            <Link to="/agenda" className="rounded-md border border-input px-3.5 py-2 text-sm">
-              Agenda (em construção)
-            </Link>
+            <Button variant="outline" onClick={() => setNovoCompromisso(true)}>
+              <CalendarPlus className="h-4 w-4" />
+              Novo compromisso
+            </Button>
             <Button variant="outline" onClick={() => setNovoPrazo(true)}>
               <ListPlus className="h-4 w-4" />
               Novo prazo / tarefa
@@ -126,6 +129,8 @@ function Dashboard() {
         />
         <Stat
           label="Prazos e tarefas hoje"
+          emphasis
+          onClick={() => setPrazosHojeAbertos(true)}
           value={
             prazos.isError ? "Indisponível" : prazos.isPending ? "…" : String(resumo.hoje.length)
           }
@@ -166,6 +171,10 @@ function Dashboard() {
         />
       </div>
 
+      {prazosHojeAbertos && <PrazosHoje onClose={() => setPrazosHojeAbertos(false)} />}
+      {novoCompromisso && (
+        <CompromissoEditor compromisso={null} onClose={() => setNovoCompromisso(false)} />
+      )}
       {novoLancamento && <LancamentoEditor onClose={() => setNovoLancamento(false)} />}
       {novoPrazo && <PrazoEditor prazo={null} onClose={() => setNovoPrazo(false)} />}
       <ProcessosWorkspace dashboard />
@@ -186,18 +195,7 @@ function Dashboard() {
             </Link>
           }
         >
-          <div className="mb-4 flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-sm">
-            <Unplug className="h-4 w-4 text-warning" />
-            <span>
-              <strong>Google Agenda: conexão pendente.</strong> A autorização será configurada na
-              etapa 6.
-            </span>
-          </div>
-          <Empty
-            icon={CalendarDays}
-            title="Agenda em construção"
-            text="Ainda não consultamos compromissos. A ausência de registros nesta tela não indica que sua agenda esteja livre."
-          />
+          <AgendaResumo />
         </Panel>
 
         <Panel

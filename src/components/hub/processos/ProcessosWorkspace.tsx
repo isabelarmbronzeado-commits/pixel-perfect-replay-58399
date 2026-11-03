@@ -1,3 +1,4 @@
+import { StatusBadge } from "@/components/hub/StatusBadge";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArchiveRestore, Eye, Pencil, Plus, Scale } from "lucide-react";
@@ -60,6 +61,7 @@ export function ProcessosWorkspace({
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["processos"] });
       qc.invalidateQueries({ queryKey: ["clientes"] });
+      qc.invalidateQueries({ queryKey: ["agenda"] });
       toast.success("Processo reaberto. Ele está na lista de processos ativos.");
     },
     onError: () => toast.error("Não foi possível reabrir. Confira sua conexão e permissões."),
@@ -255,7 +257,7 @@ export function ProcessosWorkspace({
                       {p.profiles?.nome_completo || p.profiles?.email || "Não definido"}
                     </td>
                     <td className="px-2 py-3">
-                      <span className="rounded bg-muted px-2 py-1 text-xs">{STATUS[p.status]}</span>
+                      <StatusBadge status={p.status}>{STATUS[p.status]}</StatusBadge>
                     </td>
                     <td className="px-2 py-3 text-xs">
                       {prazos.isError ? (

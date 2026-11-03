@@ -1,3 +1,4 @@
+import { StatusBadge } from "@/components/hub/StatusBadge";
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, ListChecks } from "lucide-react";
 import { usePrazos, useRelogioSP } from "@/hooks/use-prazos";
@@ -63,7 +64,8 @@ export function PrazosResumo() {
               >
                 {prazoVencido(p, agora) && <AlertTriangle className="h-3.5 w-3.5" />}
                 {formatarData(p.data_vencimento)} ·{" "}
-                {p.hora_vencimento?.slice(0, 5) || "Dia inteiro"} · {STATUS_PRAZO[p.status]}
+                {p.hora_vencimento?.slice(0, 5) || "Dia inteiro"} ·{" "}
+                <StatusBadge status={p.status}>{STATUS_PRAZO[p.status]}</StatusBadge>
               </p>
               <p className="text-xs text-muted-foreground">
                 {p.profiles?.nome_completo || "Sem responsável definido"}

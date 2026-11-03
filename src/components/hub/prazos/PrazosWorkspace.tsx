@@ -1,5 +1,9 @@
+import { StatusBadge } from "@/components/hub/StatusBadge";
+import { statusClasses } from "@/lib/status";
+import { toast } from "sonner";
+import { erroAgenda } from "@/lib/agenda";
 import { useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Link } from "@tanstack/react-router";
 import {
@@ -37,6 +41,21 @@ export function PrazosWorkspace({
   processoId?: string;
   prazoInicial?: string | undefined;
 }) {
+  const qc = useQueryClient();
+  const adicionarAgenda = useMutation({
+    mutationFn: async (id: string) => {
+      const { data, error } = await supabase.rpc("agenda_criar_do_prazo", { p_prazo: id });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["agenda"] });
+      toast.success(
+        "Compromisso disponível na agenda interna. Datas e status são alterados separadamente do prazo.",
+      );
+    },
+    onError: (e) => toast.error(erroAgenda(e)),
+  });
   const q = usePrazos();
   const agora = useRelogioSP();
   const alterar = useStatusPrazo();
@@ -108,7 +127,7 @@ export function PrazosWorkspace({
             {p.tipo === "prazo" ? "Prazo processual" : "Tarefa interna"} ·{" "}
             {PRIORIDADE[p.prioridade]}
           </span>
-          <span className="rounded bg-muted px-2 py-1 text-xs">{STATUS_PRAZO[p.status]}</span>
+          <StatusBadge status={p.status}>{STATUS_PRAZO[p.status]}</StatusBadge>
         </div>
         <h3 className="break-words text-lg font-semibold text-primary">{p.titulo}</h3>
         <p
@@ -176,6 +195,14 @@ export function PrazosWorkspace({
           </Button>
           {prazoAberto(p) ? (
             <>
+              <Button
+                variant="outline"
+                disabled={adicionarAgenda.isPending}
+                onClick={() => adicionarAgenda.mutate(p.id)}
+              >
+                <CalendarDays className="h-4 w-4" />
+                Adicionar à agenda interna
+              </Button>
               <Button
                 disabled={alterar.isPending}
                 onClick={() => alterar.mutate({ id: p.id, status: "concluido" })}
@@ -332,8 +359,8 @@ export function PrazosWorkspace({
       ) : quadro ? (
         <div className="grid gap-4 md:grid-cols-2">
           {Object.entries(STATUS_PRAZO).map(([id, label]) => (
-            <section key={id} className="rounded-md bg-muted/40 p-3">
-              <h3 className="mb-3 font-semibold text-primary">
+            <section key={id} className={`rounded-md border p-3 ${statusClasses(id)}`}>
+              <h3 className="mb-3 font-semibold">
                 {label} ({lista.filter((p) => p.status === id).length})
               </h3>
               <div className="space-y-3">{lista.filter((p) => p.status === id).map(card)}</div>
