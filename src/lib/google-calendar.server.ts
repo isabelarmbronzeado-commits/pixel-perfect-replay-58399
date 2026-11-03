@@ -75,9 +75,14 @@ export async function carregarAgendaJuridica(
           Accept: "application/json",
         },
         signal: controller.signal,
-        cache: "no-store",
-        redirect: "error",
+        // Worker runtime rejects redirect:"error" and may reject cache options; use manual redirect.
+        redirect: "manual",
       });
+      if (resposta.status >= 300 && resposta.status < 400)
+        return falha(
+          "SERVICO_INDISPONIVEL",
+          "O conector respondeu com um redirecionamento inesperado. Tente atualizar em instantes.",
+        );
       if (!resposta.ok) {
         if ([401, 403].includes(resposta.status))
           return falha(
@@ -126,7 +131,9 @@ export async function carregarAgendaJuridica(
       "RESPOSTA_INCOMPLETA",
       "Há muitos eventos para esta consulta. Selecione Dia ou Semana para reduzir o período.",
     );
-  } catch {
+  } catch (erro) {
+    const e = erro as { name?: string; message?: string };
+    console.error(`[google-agenda] etapa=${etapa} ${e?.name ?? "Erro"}: ${String(e?.message ?? "").slice(0, 200)}`);
     if (controller.signal.aborted)
       return falha(
         "TEMPO_ESGOTADO",
