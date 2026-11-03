@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Calculator, ExternalLink, Copy, Scale, Clock3 } from "lucide-react";
+import { SeletorArea, SeletorServico } from "./SeletorServico";
 import { toast } from "sonner";
 import { Button, Field, inputCls } from "@/components/hub/forms";
 import { PageHeader, Panel } from "@/components/hub/kit";
@@ -12,6 +13,7 @@ import {
   FONTE_CPC,
   atualizarPiso,
   calcularOrcamento,
+  precisaBaseEconomica,
   calcularSucumbencia,
   type AnoTabela,
   type EntradaOrcamento,
@@ -53,6 +55,7 @@ export function OrcamentosWorkspace() {
   const [suc, setSuc] = useState<number | null>(null);
   const [erroSuc, setErroSuc] = useState("");
   const selecionado = SERVICOS_OAB.find((s) => s.id === v.servicoId);
+  const usaBase = precisaBaseEconomica(v);
   const lista = SERVICOS_OAB.filter(
     (s) =>
       (!area || s.area === area) &&
@@ -71,7 +74,7 @@ export function OrcamentosWorkspace() {
   function calcular(e: FormEvent) {
     e.preventDefault();
     try {
-      setResultado(calcularOrcamento(v));
+      setResultado(calcularOrcamento({ ...v, base: usaBase ? v.base : "" }));
       setErro("");
     } catch (e) {
       setResultado(null);
@@ -96,7 +99,12 @@ export function OrcamentosWorkspace() {
             `Serviço: ${selecionado.servico} — ${selecionado.grupo} (PDF p. ${selecionado.pagina})`,
             `Referência: Resolução OAB/PB 04/2024/CP; valores ${v.ano === "2024" ? "originais de 2024" : `recompostos pelo IPCA para ${v.ano}`}.`,
             `Horas: ${v.horas}; hora: R$ ${v.valorHora}; fator de complexidade do escritório: ${v.complexidade}.`,
-            `Trabalho estimado: ${moeda(resultado.trabalho)}. Percentual informado: ${v.percentual}% sobre R$ ${v.base || "0,00"} = ${moeda(resultado.percentual)}.`,
+            `Trabalho estimado: ${moeda(resultado.trabalho)}.`,
+            ...(usaBase
+              ? [
+                  `Base econômica: R$ ${v.base}; percentual pretendido: ${v.percentual}% = ${moeda(resultado.percentual)}.`,
+                ]
+              : []),
             `Piso ${resultado.manual ? "conferido manualmente" : "calculado"}: ${moeda(resultado.piso)}.`,
             `Resultado (maior entre piso, trabalho e percentual): ${moeda(resultado.sugerido)}.`,
             ...resultado.alertas.map((a) => `Atenção: ${a}`),
@@ -193,24 +201,16 @@ export function OrcamentosWorkspace() {
         >
           <Panel title="Monte o orçamento" className="min-w-0">
             <form onSubmit={calcular} className="space-y-4">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Área da tabela">
-                  <select
-                    className={inputCls}
-                    value={area}
-                    onChange={(e) => {
-                      setArea(e.target.value);
-                      trocarServico("");
-                    }}
-                  >
-                    <option value="">Todas as áreas</option>
-                    {areas.map((a) => (
-                      <option key={a} value={a}>
-                        {a}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
+              <div className="space-y-3">
+                <SeletorArea
+                  areas={areas}
+                  valor={area}
+                  onChange={(a) => {
+                    setArea(a);
+                    setBusca("");
+                    trocarServico("");
+                  }}
+                />
                 <Field label="Buscar serviço">
                   <input
                     type="search"
@@ -224,22 +224,12 @@ export function OrcamentosWorkspace() {
                   />
                 </Field>
               </div>
-              <Field label="Serviço da OAB/PB">
-                <select
-                  required
-                  className={inputCls}
-                  value={v.servicoId}
-                  onChange={(e) => trocarServico(e.target.value)}
-                >
-                  <option value="">Selecione um serviço ({lista.length} encontrados)</option>
-                  {lista.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.servico}
-                      {s.grupo ? ` — ${s.grupo}` : ""} · p. {s.pagina}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+              <SeletorServico
+                key={`${area}|${busca}`}
+                servicos={lista}
+                valor={v.servicoId}
+                onChange={trocarServico}
+              />
               {selecionado && (
                 <div className="space-y-2 rounded-md border border-border bg-muted/40 p-3 text-sm">
                   <p className="font-medium break-words">{selecionado.servico}</p>
@@ -336,23 +326,47 @@ export function OrcamentosWorkspace() {
                 fixados pela OAB. O percentual pode ser zero quando você deseja comparar apenas o
                 trabalho com o piso fixo.
               </p>
-              <Field label="Base econômica do serviço (R$)">
-                <input
-                  inputMode="decimal"
-                  className={inputCls}
-                  placeholder="Ex.: 50.000,00"
-                  value={v.base}
-                  onChange={(e) => {
-                    set("base", e.target.value);
-                    setV((old) => ({ ...old, conferido: false }));
-                  }}
-                />
-              </Field>
-              <p className="text-xs text-muted-foreground">
-                Use a base indicada no serviço: proveito econômico, valor do contrato, bens,
-                crédito, prestações ou outra. Ela pode ser diferente do valor da causa. Em alimentos
-                e previdenciário, confira especialmente as observações e as parcelas incluídas.
-              </p>
+              {usaBase ? (
+                <div className="space-y-2 rounded-md border border-border bg-muted/30 p-3">
+                  <Field label="Base econômica para os percentuais (R$)">
+                    <input
+                      required
+                      inputMode="decimal"
+                      className={inputCls}
+                      placeholder="Ex.: 50.000,00"
+                      value={v.base}
+                      onChange={(e) => {
+                        set("base", e.target.value);
+                        setV((old) => ({ ...old, conferido: false }));
+                      }}
+                    />
+                  </Field>
+                  <p className="text-xs text-muted-foreground">
+                    É o valor sobre o qual o percentual é aplicado. Exemplo: R$ 10.000,00 × 20% = R$
+                    2.000,00. Esse valor é comparado ao piso e ao trabalho; prevalece o maior, sem
+                    somar os critérios.
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Use a base prevista para o serviço (proveito econômico, contrato, bens, crédito,
+                    prestações etc.), que pode ser diferente do valor da causa. Em alimentos e
+                    previdenciário, confira as parcelas e condições no PDF.
+                  </p>
+                  {v.quotaLitis &&
+                    !selecionado?.percentualMinimo &&
+                    Number(v.percentual.replace(",", ".")) === 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        Como o percentual está em zero e o serviço não tem percentual mínimo, esta
+                        base será usada somente na conferência dos limites de quota litis.
+                      </p>
+                    )}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  A base econômica só será solicitada quando houver percentual no cálculo ou quando
+                  você marcar quota litis. Neste preenchimento, a comparação considera o piso e as
+                  horas de trabalho.
+                </p>
+              )}
               {selecionado && (selecionado.especial || selecionado.percentualMinimo) ? (
                 <div className="space-y-3">
                   {selecionado.especial && (
@@ -456,13 +470,28 @@ export function OrcamentosWorkspace() {
                     ))}
                   </tbody>
                 </table>
-                {v.base && (
+                {usaBase && v.base && (
                   <p className="text-xs text-muted-foreground">
                     O resultado representa{" "}
                     {resultado.percentualBase.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}
                     % da base econômica informada.
                   </p>
                 )}
+                <p className="rounded-md bg-muted p-3 text-sm">
+                  Critério que definiu o resultado:{" "}
+                  {[
+                    resultado.sugerido === resultado.piso ? "piso de referência" : "",
+                    resultado.sugerido === resultado.trabalho ? "horas e complexidade" : "",
+                    resultado.sugerido === resultado.percentual ? "percentual pretendido" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" e ")}
+                  .
+                  {usaBase &&
+                  Math.max(resultado.percentual, resultado.pisoPercentual) < resultado.sugerido
+                    ? " O valor percentual ficou abaixo do critério vencedor; por isso, alterar a base pode não mudar o total."
+                    : ""}
+                </p>
                 {resultado.alertas.map((a) => (
                   <Aviso key={a}>{a}</Aviso>
                 ))}

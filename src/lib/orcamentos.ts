@@ -60,6 +60,12 @@ export type Orcamento = {
   alertas: string[];
   manual: boolean;
 };
+export function precisaBaseEconomica(
+  v: Pick<EntradaOrcamento, "servicoId" | "percentual" | "quotaLitis">,
+) {
+  const s = SERVICOS_OAB.find((s) => s.id === v.servicoId);
+  return !!s?.percentualMinimo || (decimal100(v.percentual, 100) ?? 0) > 0 || v.quotaLitis;
+}
 export function calcularOrcamento(v: EntradaOrcamento): Orcamento {
   const s = SERVICOS_OAB.find((s) => s.id === v.servicoId);
   if (!s) throw new Error("Selecione o serviço da tabela da OAB/PB.");
@@ -72,7 +78,7 @@ export function calcularOrcamento(v: EntradaOrcamento): Orcamento {
       "Informe as horas (até 100.000) e um fator de complexidade entre 1 e 10, com até duas casas decimais.",
     );
   const valorHora = dinheiro(v.valorHora, true);
-  const base = dinheiro(v.base);
+  const base = precisaBaseEconomica(v) ? dinheiro(v.base) : 0;
   const percentual = decimal100(v.percentual, 100);
   if (percentual === null)
     throw new Error("Informe um percentual entre 0 e 100, com até duas casas decimais.");

@@ -22,6 +22,14 @@ const entrada = (extra: Partial<EntradaOrcamento> = {}): EntradaOrcamento => ({
   ...extra,
 });
 describe("Orçamentos e tabela OAB/PB", () => {
+  it("ignora a base antiga quando não há percentual nem quota litis", () => {
+    const a = calcularOrcamento(entrada());
+    expect(calcularOrcamento(entrada({ base: "100,00" }))).toEqual(a);
+    expect(calcularOrcamento(entrada({ base: "texto antigo inválido" }))).toEqual(a);
+    expect(() =>
+      calcularOrcamento(entrada({ base: "texto inválido", percentual: "10" })),
+    ).toThrow();
+  });
   it("mantém a fonte e os valores originais identificáveis", () => {
     expect(consulta).toMatchObject({ minimoCentavos: 53085, pagina: 5, especial: false });
     expect(new Set(SERVICOS_OAB.map((s) => s.area)).size).toBe(25);

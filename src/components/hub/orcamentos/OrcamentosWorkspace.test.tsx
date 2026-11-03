@@ -3,12 +3,65 @@ import { afterEach, describe, expect, it } from "vitest";
 import { OrcamentosWorkspace } from "./OrcamentosWorkspace";
 import { SERVICOS_OAB } from "@/lib/orcamentos";
 afterEach(cleanup);
+function escolher(id: string) {
+  const servico = SERVICOS_OAB.find((s) => s.id === id)!;
+  fireEvent.click(screen.getByRole("button", { name: "Selecionar serviço da OAB/PB" }));
+  fireEvent.change(screen.getByLabelText("Buscar serviço na lista"), {
+    target: { value: servico.servico },
+  });
+  fireEvent.click(screen.getByText(servico.servico));
+}
+
 describe("Calculadora no hub", () => {
+  it("mostra os serviços completos na página com busca, sem opções vazias, e preserva a seleção ao cancelar", () => {
+    render(<OrcamentosWorkspace />);
+    const s = SERVICOS_OAB.find((s) => s.servico.length > 200)!;
+    escolher(s.id);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Selecionar serviço da OAB/PB" })).toHaveTextContent(
+      s.servico,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Selecionar serviço da OAB/PB" }));
+    fireEvent.change(screen.getByLabelText("Buscar serviço na lista"), {
+      target: { value: "nenhum-assunto-xyz" },
+    });
+    expect(screen.getByText(/Nenhum serviço encontrado/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Voltar sem alterar" }));
+    expect(screen.getByRole("button", { name: "Selecionar serviço da OAB/PB" })).toHaveTextContent(
+      s.servico,
+    );
+  });
+  it("solicita a base somente quando usada e explica quando o percentual perde para as horas", () => {
+    render(<OrcamentosWorkspace />);
+    escolher(SERVICOS_OAB.find((s) => s.servico === "Com orientação verbal")!.id);
+    expect(
+      screen.queryByLabelText("Base econômica para os percentuais (R$)"),
+    ).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Percentual contratual pretendido (%)"), {
+      target: { value: "1" },
+    });
+    fireEvent.change(screen.getByLabelText("Base econômica para os percentuais (R$)"), {
+      target: { value: "1000,00" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Calcular orçamento" }));
+    expect(screen.getByText(/por isso, alterar a base pode não mudar o total/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Base econômica para os percentuais (R$)"), {
+      target: { value: "100000,00" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Calcular orçamento" }));
+    expect(
+      screen.getByText(/Critério que definiu o resultado: percentual pretendido/),
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Percentual contratual pretendido (%)"), {
+      target: { value: "0" },
+    });
+    expect(
+      screen.queryByLabelText("Base econômica para os percentuais (R$)"),
+    ).not.toBeInTheDocument();
+  });
   it("calcula o orçamento e retira o resultado anterior após alterar o preenchimento", () => {
     render(<OrcamentosWorkspace />);
-    fireEvent.change(screen.getByLabelText("Serviço da OAB/PB"), {
-      target: { value: SERVICOS_OAB.find((s) => s.servico === "Com orientação verbal")!.id },
-    });
+    escolher(SERVICOS_OAB.find((s) => s.servico === "Com orientação verbal")!.id);
     fireEvent.click(screen.getByRole("button", { name: "Calcular orçamento" }));
     expect(screen.getByText("Memória do cálculo")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Horas estimadas de trabalho"), {
@@ -38,11 +91,10 @@ describe("Calculadora no hub", () => {
   });
   it("filtra o catálogo por área e exibe erro sem resultado falso", () => {
     render(<OrcamentosWorkspace />);
-    fireEvent.change(screen.getByLabelText("Área da tabela"), {
-      target: { value: SERVICOS_OAB.find((s) => s.area.startsWith("XII —"))!.area },
-    });
+    fireEvent.click(screen.getByRole("button", { name: "Selecionar área da tabela" }));
+    fireEvent.click(screen.getByText(SERVICOS_OAB.find((s) => s.area.startsWith("XII —"))!.area));
     const s = SERVICOS_OAB.find((s) => s.area.startsWith("XII —"))!;
-    fireEvent.change(screen.getByLabelText("Serviço da OAB/PB"), { target: { value: s.id } });
+    escolher(s.id);
     fireEvent.change(screen.getByLabelText("Horas estimadas de trabalho"), {
       target: { value: "-2" },
     });
