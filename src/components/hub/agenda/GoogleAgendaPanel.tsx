@@ -1,3 +1,4 @@
+import { ObservacoesEventoGoogle } from "./ObservacoesEventoGoogle";
 import { useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, RefreshCw, ExternalLink } from "lucide-react";
 import { useGoogleAgenda } from "@/hooks/use-google-agenda";
@@ -24,6 +25,18 @@ export function GoogleAgendaPanel() {
   const [vista, setVista] = useState<Vista>("mes");
   const [busca, setBusca] = useState("");
   const [detalhe, setDetalhe] = useState<EventoGoogle | null>(null);
+  const [obsAlterada, setObsAlterada] = useState(false);
+  const [obsSalvando, setObsSalvando] = useState(false);
+  function fecharDetalhe() {
+    if (obsSalvando) return;
+    if (
+      obsAlterada &&
+      !window.confirm("Descartar as alterações nas observações que ainda não foram salvas?")
+    )
+      return;
+    setObsAlterada(false);
+    setDetalhe(null);
+  }
   const grade = gradeMesAgenda(dia),
     semana = semanaAgenda(dia);
   const inicio =
@@ -341,6 +354,9 @@ export function GoogleAgendaPanel() {
                   <li key={e.id} className="min-w-0 space-y-3 rounded-md border border-border p-4">
                     <h3 className="break-words text-lg font-semibold text-primary">{e.titulo}</h3>
                     {detalhes(e)}
+                    <Button variant="outline" onClick={() => setDetalhe(e)}>
+                      Observações / detalhes
+                    </Button>
                   </li>
                 ))}
               </ul>
@@ -359,17 +375,23 @@ export function GoogleAgendaPanel() {
         ) : null}
       </Panel>
       {detalhe && (
-        <Dialog open onOpenChange={(o) => !o && setDetalhe(null)}>
+        <Dialog open onOpenChange={(o) => !o && fecharDetalhe()}>
           <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
             <DialogHeader>
               <DialogTitle className="break-words">{detalhe.titulo}</DialogTitle>
               <DialogDescription>
-                Evento da Agenda Jurídica · somente leitura no hub
+                Evento da Agenda Jurídica · observações internas do escritório
               </DialogDescription>
             </DialogHeader>
             {detalhes(detalhe)}
+            <ObservacoesEventoGoogle
+              key={detalhe.id}
+              eventoId={detalhe.id}
+              onAlterada={setObsAlterada}
+              onGravando={setObsSalvando}
+            />
             <div className="flex justify-end">
-              <Button variant="outline" onClick={() => setDetalhe(null)}>
+              <Button variant="outline" disabled={obsSalvando} onClick={fecharDetalhe}>
                 Fechar
               </Button>
             </div>

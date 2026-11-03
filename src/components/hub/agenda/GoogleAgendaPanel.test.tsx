@@ -1,3 +1,6 @@
+vi.mock("./ObservacoesEventoGoogle", () => ({
+  ObservacoesEventoGoogle: () => <div>Observações internas</div>,
+}));
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { GoogleAgendaPanel } from "./GoogleAgendaPanel";
