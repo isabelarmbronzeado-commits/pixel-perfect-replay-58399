@@ -319,7 +319,8 @@ export function ProcessosWorkspace({
           </div>
         )}
         <p className="mt-3 text-xs text-muted-foreground">
-          Prazos com data final informada manualmente. Financeiro será conectado na próxima etapa.
+          Prazos com data final informada manualmente. Consulte honorários e despesas na aba
+          Financeiro do processo.
         </p>
       </Panel>
       {editor && (

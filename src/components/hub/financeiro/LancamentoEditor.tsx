@@ -1,0 +1,382 @@
+import { useRef, useState, type FormEvent } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { useProcessos, useOpcoesProcesso } from "@/hooks/use-processos";
+import { useProfile } from "@/hooks/use-profile";
+import { useRelogioSP } from "@/hooks/use-prazos";
+import {
+  lerCentavos,
+  gerarParcelas,
+  valorInput,
+  moeda,
+  dataValida,
+  erroFinanceiro,
+  TIPO_HONORARIO,
+  type Lancamento,
+} from "@/lib/financeiro";
+import { Button, Field, inputCls } from "@/components/hub/forms";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+type Linha = { valor: string; vencimento: string };
+export function LancamentoEditor({
+  onClose,
+  processoId = "",
+  lancamento,
+}: {
+  onClose: () => void;
+  processoId?: string;
+  lancamento?: Lancamento;
+}) {
+  const qc = useQueryClient();
+  const perfil = useProfile();
+  const agora = useRelogioSP();
+  const opcoes = useOpcoesProcesso();
+  const processos = useProcessos();
+  const chave = useRef(crypto.randomUUID());
+  const [tipo, setTipo] = useState("honorarios");
+  const [descricao, setDescricao] = useState(lancamento?.descricao ?? "");
+  const [cliente, setCliente] = useState(lancamento?.cliente_id ?? "");
+  const [processo, setProcesso] = useState(lancamento?.processo_id ?? processoId);
+  const [responsavel, setResponsavel] = useState(
+    lancamento ? (lancamento.responsavel_id ?? "") : (perfil.data?.profile?.id ?? ""),
+  );
+  const [tipoHonorario, setTipoHonorario] = useState("contratual");
+  const [valor, setValor] = useState("");
+  const [data, setData] = useState(agora.dia);
+  const [primeiro, setPrimeiro] = useState(agora.dia);
+  const [qtd, setQtd] = useState(1);
+  const [parcelas, setParcelas] = useState<Linha[]>([]);
+  const [obs, setObs] = useState(lancamento?.observacoes ?? "");
+  const [erro, setErro] = useState<string | null>(null);
+  function distribuir(total: string, quantidade: number, base: string) {
+    const cent = lerCentavos(total);
+    setParcelas(
+      cent === null
+        ? []
+        : gerarParcelas(cent, quantidade, base).map((p) => ({
+            valor: valorInput(p.valor_centavos),
+            vencimento: p.vencimento,
+          })),
+    );
+  }
+  const salvar = useMutation({
+    mutationFn: async () => {
+      if (lancamento) {
+        const { error } = await supabase.rpc("fin_editar_lancamento", {
+          p_id: lancamento.id,
+          p_descricao: descricao.trim(),
+          p_observacoes: obs,
+          p_responsavel: responsavel || null,
+        });
+        if (error) throw error;
+        return;
+      }
+      const origem = tipo.startsWith("terceiros") ? "terceiros" : tipo;
+      const natureza = tipo === "despesa" || tipo === "terceiros_saida" ? "pagar" : "receber";
+      const { error } = await supabase.rpc("fin_criar_lancamento", {
+        p_id: chave.current,
+        p_dados: {
+          descricao: descricao.trim(),
+          origem,
+          natureza,
+          tipo_honorario: tipo === "honorarios" ? tipoHonorario : null,
+          cliente_id: cliente || null,
+          processo_id: processo || null,
+          responsavel_id: responsavel || null,
+          valor_centavos: lerCentavos(valor),
+          data_lancamento: data,
+          observacoes: obs,
+        },
+        p_parcelas: parcelas.map((p) => ({
+          valor_centavos: lerCentavos(p.valor),
+          vencimento: p.vencimento,
+        })),
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["financeiro"] });
+      toast.success(lancamento ? "Lançamento atualizado." : "Lançamento e parcelas cadastrados.");
+      onClose();
+    },
+    onError: (e) => setErro(erroFinanceiro(e)),
+  });
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (salvar.isPending) return;
+    setErro(null);
+    if (!descricao.trim()) return setErro("Informe a descrição.");
+    if (!lancamento) {
+      const total = lerCentavos(valor);
+      if (total === null) return setErro("Informe um valor positivo em reais. Ex.: 1.500,00.");
+      if (tipo !== "despesa" && !cliente)
+        return setErro("Selecione o cliente dos honorários ou dos valores de terceiros.");
+      if (!dataValida(data)) return setErro("Informe uma data de lançamento válida.");
+      if (parcelas.length !== qtd || !parcelas.length)
+        return setErro("Confira a quantidade e os valores das parcelas.");
+      if (parcelas.some((p) => lerCentavos(p.valor) === null || !dataValida(p.vencimento)))
+        return setErro("Cada parcela precisa de valor positivo e vencimento válido.");
+      if (parcelas.reduce((s, p) => s + (lerCentavos(p.valor) ?? 0), 0) !== total)
+        return setErro("A soma das parcelas deve ser igual ao valor total.");
+    }
+    salvar.mutate();
+  }
+  const soma = parcelas.reduce((s, p) => s + (lerCentavos(p.valor) ?? 0), 0);
+  return (
+    <Dialog open onOpenChange={(o) => !o && !salvar.isPending && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>
+            {lancamento ? "Editar descrição / responsável" : "Novo lançamento financeiro"}
+          </DialogTitle>
+          <DialogDescription>
+            {lancamento
+              ? "Valores e pagamentos ficam preservados. Corrija pagamentos por estorno e saldos previstos por cancelamento."
+              : "Cadastre o valor previsto. Recebimentos e pagamentos são registrados separadamente quando acontecerem."}
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
+          <fieldset disabled={salvar.isPending} className="contents">
+            {!lancamento && (
+              <Field label="Tipo de lançamento" className="sm:col-span-2">
+                <select className={inputCls} value={tipo} onChange={(e) => setTipo(e.target.value)}>
+                  <option value="honorarios">Honorários a receber</option>
+                  <option value="despesa">Despesa / conta a pagar</option>
+                  <option value="terceiros_entrada">Valor de cliente a receber sob guarda</option>
+                  <option value="terceiros_saida">Repasse de valor ao cliente</option>
+                </select>
+              </Field>
+            )}
+            <Field label="Descrição *" className="sm:col-span-2">
+              <input
+                required
+                maxLength={250}
+                className={inputCls}
+                value={descricao}
+                onChange={(e) => setDescricao(e.target.value)}
+              />
+            </Field>
+            {!lancamento && (
+              <>
+                {tipo === "honorarios" && (
+                  <Field label="Tipo de honorário">
+                    <select
+                      className={inputCls}
+                      value={tipoHonorario}
+                      onChange={(e) => setTipoHonorario(e.target.value)}
+                    >
+                      {Object.entries(TIPO_HONORARIO).map(([id, label]) => (
+                        <option key={id} value={id}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                )}
+                <Field label={tipo === "despesa" ? "Cliente (opcional)" : "Cliente *"}>
+                  <select
+                    required={tipo !== "despesa"}
+                    className={inputCls}
+                    value={cliente}
+                    onChange={(e) => setCliente(e.target.value)}
+                  >
+                    <option value="">Selecione</option>
+                    {opcoes.data?.clientes.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nome}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Processo / área (opcional)">
+                  <select
+                    className={inputCls}
+                    value={processo}
+                    onChange={(e) => setProcesso(e.target.value)}
+                  >
+                    <option value="">Sem processo / sem área vinculada</option>
+                    {processos.data?.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.numero || p.titulo} · {p.area || "Sem área"}
+                        {p.arquivado ? " (arquivado)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </>
+            )}
+            <Field label="Advogado responsável">
+              <select
+                className={inputCls}
+                value={responsavel}
+                onChange={(e) => setResponsavel(e.target.value)}
+              >
+                <option value="">Não definido</option>
+                {opcoes.data?.pessoas
+                  .filter((p) => p.ativo || p.id === responsavel)
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.nome_completo || p.email}
+                    </option>
+                  ))}
+              </select>
+            </Field>
+            {!lancamento && (
+              <>
+                <Field label="Valor total (R$) *">
+                  <input
+                    required
+                    inputMode="decimal"
+                    placeholder="1.500,00"
+                    className={inputCls}
+                    value={valor}
+                    onChange={(e) => {
+                      setValor(e.target.value);
+                      distribuir(e.target.value, qtd, primeiro);
+                    }}
+                  />
+                </Field>
+                <Field label="Data do lançamento *">
+                  <input
+                    required
+                    type="date"
+                    className={inputCls}
+                    value={data}
+                    onChange={(e) => setData(e.target.value)}
+                  />
+                </Field>
+                <Field label="Quantidade de parcelas">
+                  <input
+                    type="number"
+                    min={1}
+                    max={60}
+                    step={1}
+                    className={inputCls}
+                    value={qtd}
+                    onChange={(e) => {
+                      const n = Number(e.target.value);
+                      setQtd(n);
+                      distribuir(valor, n, primeiro);
+                    }}
+                  />
+                </Field>
+                <Field label="Primeiro vencimento">
+                  <input
+                    type="date"
+                    className={inputCls}
+                    value={primeiro}
+                    onChange={(e) => {
+                      setPrimeiro(e.target.value);
+                      distribuir(valor, qtd, e.target.value);
+                    }}
+                  />
+                </Field>
+                {!!parcelas.length && (
+                  <fieldset className="space-y-2 rounded-md border border-border p-3 sm:col-span-2">
+                    <legend className="px-1 text-sm font-medium">
+                      Parcelas — você pode ajustar valores e datas
+                    </legend>
+                    <p className="text-xs text-muted-foreground">
+                      Alterar total, quantidade ou primeiro vencimento gera novamente esta divisão
+                      mensal.
+                    </p>
+                    {parcelas.map((p, i) => (
+                      <div key={i} className="grid grid-cols-[2rem_1fr_1fr] items-center gap-2">
+                        <span className="text-xs">
+                          {i + 1}/{qtd}
+                        </span>
+                        <input
+                          aria-label={`Valor da parcela ${i + 1}`}
+                          inputMode="decimal"
+                          className={inputCls}
+                          value={p.valor}
+                          onChange={(e) =>
+                            setParcelas((old) =>
+                              old.map((item, k) =>
+                                k === i ? { ...item, valor: e.target.value } : item,
+                              ),
+                            )
+                          }
+                        />
+                        <input
+                          aria-label={`Vencimento da parcela ${i + 1}`}
+                          type="date"
+                          className={inputCls}
+                          value={p.vencimento}
+                          onChange={(e) =>
+                            setParcelas((old) =>
+                              old.map((item, k) =>
+                                k === i ? { ...item, vencimento: e.target.value } : item,
+                              ),
+                            )
+                          }
+                        />
+                      </div>
+                    ))}
+                    <p className="text-sm font-medium">Soma das parcelas: {moeda(soma)}</p>
+                  </fieldset>
+                )}
+              </>
+            )}
+            <Field label="Observações" className="sm:col-span-2">
+              <textarea
+                rows={3}
+                maxLength={10000}
+                className={inputCls}
+                value={obs}
+                onChange={(e) => setObs(e.target.value)}
+              />
+            </Field>
+          </fieldset>
+          {(processos.isError || opcoes.isError) && (
+            <p role="alert" className="text-sm text-destructive sm:col-span-2">
+              Não foi possível carregar clientes, processos ou responsáveis.{" "}
+              <button
+                type="button"
+                className="underline"
+                onClick={() => {
+                  processos.refetch();
+                  opcoes.refetch();
+                }}
+              >
+                Tentar novamente
+              </button>
+            </p>
+          )}
+          {erro && (
+            <p
+              role="alert"
+              className="rounded-md bg-destructive/10 p-3 text-sm text-destructive sm:col-span-2"
+            >
+              {erro}
+            </p>
+          )}
+          <div className="flex justify-end gap-2 sm:col-span-2">
+            <Button variant="outline" disabled={salvar.isPending} onClick={onClose}>
+              Cancelar
+            </Button>
+            <Button
+              type="submit"
+              disabled={
+                salvar.isPending ||
+                !opcoes.data ||
+                opcoes.isError ||
+                processos.isPending ||
+                processos.isError
+              }
+            >
+              {salvar.isPending ? "Salvando…" : "Salvar lançamento"}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

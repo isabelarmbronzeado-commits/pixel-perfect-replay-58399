@@ -58,6 +58,7 @@ export function ProcessoEditor({
         qc.invalidateQueries({ queryKey: ["processos"] }),
         qc.invalidateQueries({ queryKey: ["clientes"] }),
         qc.invalidateQueries({ queryKey: ["prazos"] }),
+        qc.invalidateQueries({ queryKey: ["financeiro"] }),
       ]);
       toast.success(processo ? "Processo atualizado." : "Processo cadastrado.");
       onSaved(id);
@@ -74,7 +75,7 @@ export function ProcessoEditor({
       (v.status === "concluido" || v.status === "encerrado") &&
       processo?.status !== v.status &&
       !window.confirm(
-        "Este processo será movido para Arquivados, preservando os clientes e o histórico. Os prazos pendentes serão preservados e continuarão visíveis no controle de prazos. Confira também suas pendências financeiras externas. Continuar?",
+        "Este processo será movido para Arquivados, preservando os clientes e o histórico. Os prazos pendentes serão preservados e continuarão visíveis no controle de prazos. Saldos financeiros também serão preservados. Continuar?",
       )
     )
       return;

@@ -1,3 +1,7 @@
+import { useFinanceiro } from "@/hooks/use-financeiro";
+import { useProfile } from "@/hooks/use-profile";
+import { resumoFinanceiro, moeda } from "@/lib/financeiro";
+import { LancamentoEditor } from "@/components/hub/financeiro/LancamentoEditor";
 import { useState } from "react";
 import { usePrazos, useRelogioSP } from "@/hooks/use-prazos";
 import { resumoPrazos } from "@/lib/prazos";
@@ -47,8 +51,24 @@ export const Route = createFileRoute("/_authenticated/")({
 
 function Dashboard() {
   const processos = useProcessos();
+  const financeiro = useFinanceiro();
+  const perfil = useProfile();
+  const [novoLancamento, setNovoLancamento] = useState(false);
   const prazos = usePrazos();
   const agora = useRelogioSP();
+  const financeiroMes = resumoFinanceiro(
+    financeiro.data ?? [],
+    { inicio: `${agora.dia.slice(0, 7)}-01`, fim: agora.dia },
+    agora.dia,
+  );
+  const valorFinanceiro = (centavos: number) =>
+    !perfil.data?.isAdmin
+      ? "Restrito"
+      : financeiro.isError
+        ? "Indisponível"
+        : financeiro.isPending
+          ? "…"
+          : moeda(centavos);
   const resumo = resumoPrazos(prazos.data ?? [], agora);
   const [novoPrazo, setNovoPrazo] = useState(false);
   const [novoProcesso, setNovoProcesso] = useState(false);
@@ -85,8 +105,14 @@ function Dashboard() {
               <ListPlus className="h-4 w-4" />
               Novo prazo / tarefa
             </Button>
+            {perfil.data?.isAdmin && (
+              <Button variant="copper" onClick={() => setNovoLancamento(true)}>
+                <ReceiptText className="h-4 w-4" />
+                Novo lançamento
+              </Button>
+            )}
             <Link to="/financeiro" className="rounded-md border border-input px-3.5 py-2 text-sm">
-              Financeiro (em construção)
+              Financeiro
             </Link>
           </>
         }
@@ -120,21 +146,27 @@ function Dashboard() {
         />
         <Stat
           label="Recebido no mês"
-          value="—"
-          hint="Módulo em construção"
+          value={valorFinanceiro(financeiroMes.recebido)}
+          hint="Honorários efetivamente recebidos"
           icon={Banknote}
           tone="copper"
         />
-        <Stat label="A receber" value="—" hint="Módulo em construção" icon={Hourglass} />
         <Stat
-          label="Financeiro vencido"
-          value="—"
-          hint="Módulo em construção"
+          label="Honorários a receber"
+          value={valorFinanceiro(financeiroMes.aReceber)}
+          hint="Todos os vencimentos · saldo aberto"
+          icon={Hourglass}
+        />
+        <Stat
+          label="Honorários vencidos"
+          value={valorFinanceiro(financeiroMes.vencido)}
+          hint="Saldo aberto anterior a hoje"
           icon={AlertTriangle}
           tone="danger"
         />
       </div>
 
+      {novoLancamento && <LancamentoEditor onClose={() => setNovoLancamento(false)} />}
       {novoPrazo && <PrazoEditor prazo={null} onClose={() => setNovoPrazo(false)} />}
       <ProcessosWorkspace dashboard />
       {novoProcesso && (

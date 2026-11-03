@@ -8,6 +8,182 @@ export type Database = {
   };
   public: {
     Tables: {
+      fin_lancamentos: {
+        Row: {
+          id: string;
+          descricao: string;
+          origem: "honorarios" | "despesa" | "terceiros";
+          natureza: "receber" | "pagar";
+          tipo_honorario: "consulta" | "contratual" | "exito" | "outro" | null;
+          cliente_id: string | null;
+          processo_id: string | null;
+          responsavel_id: string | null;
+          valor_centavos: number;
+          data_lancamento: string;
+          observacoes: string | null;
+          numero_parcelas: number;
+          requisicao: Json;
+          created_by: string | null;
+          created_at: string;
+          updated_by: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          descricao?: string;
+          origem?: "honorarios" | "despesa" | "terceiros";
+          natureza?: "receber" | "pagar";
+          tipo_honorario?: "consulta" | "contratual" | "exito" | "outro" | null;
+          cliente_id?: string | null;
+          processo_id?: string | null;
+          responsavel_id?: string | null;
+          valor_centavos?: number;
+          data_lancamento?: string;
+          observacoes?: string | null;
+          numero_parcelas?: number;
+          requisicao?: Json;
+          created_by?: string | null;
+          created_at?: string;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          descricao?: string;
+          origem?: "honorarios" | "despesa" | "terceiros";
+          natureza?: "receber" | "pagar";
+          tipo_honorario?: "consulta" | "contratual" | "exito" | "outro" | null;
+          cliente_id?: string | null;
+          processo_id?: string | null;
+          responsavel_id?: string | null;
+          valor_centavos?: number;
+          data_lancamento?: string;
+          observacoes?: string | null;
+          numero_parcelas?: number;
+          requisicao?: Json;
+          created_by?: string | null;
+          created_at?: string;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "fin_lancamentos_cliente_id_fkey";
+            columns: ["cliente_id"];
+            isOneToOne: false;
+            referencedRelation: "clientes";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "fin_lancamentos_processo_id_fkey";
+            columns: ["processo_id"];
+            isOneToOne: false;
+            referencedRelation: "processos";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "fin_lancamentos_responsavel_id_fkey";
+            columns: ["responsavel_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      fin_parcelas: {
+        Row: {
+          id: string;
+          lancamento_id: string;
+          numero: number;
+          valor_centavos: number;
+          vencimento: string;
+          cancelado_em: string | null;
+          cancelado_por: string | null;
+          motivo_cancelamento: string | null;
+          updated_by: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          lancamento_id?: string;
+          numero?: number;
+          valor_centavos?: number;
+          vencimento?: string;
+          cancelado_em?: string | null;
+          cancelado_por?: string | null;
+          motivo_cancelamento?: string | null;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          lancamento_id?: string;
+          numero?: number;
+          valor_centavos?: number;
+          vencimento?: string;
+          cancelado_em?: string | null;
+          cancelado_por?: string | null;
+          motivo_cancelamento?: string | null;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "fin_parcelas_lancamento_id_fkey";
+            columns: ["lancamento_id"];
+            isOneToOne: false;
+            referencedRelation: "fin_lancamentos";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      fin_movimentos: {
+        Row: {
+          id: string;
+          parcela_id: string;
+          valor_centavos: number;
+          data_efetiva: string;
+          observacoes: string | null;
+          estornado_em: string | null;
+          estornado_por: string | null;
+          motivo_estorno: string | null;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          parcela_id?: string;
+          valor_centavos?: number;
+          data_efetiva?: string;
+          observacoes?: string | null;
+          estornado_em?: string | null;
+          estornado_por?: string | null;
+          motivo_estorno?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          parcela_id?: string;
+          valor_centavos?: number;
+          data_efetiva?: string;
+          observacoes?: string | null;
+          estornado_em?: string | null;
+          estornado_por?: string | null;
+          motivo_estorno?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "fin_movimentos_parcela_id_fkey";
+            columns: ["parcela_id"];
+            isOneToOne: false;
+            referencedRelation: "fin_parcelas";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       prazos: {
         Row: {
           id: string;
@@ -361,6 +537,33 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      fin_criar_lancamento: {
+        Args: { p_id: string; p_dados: Json; p_parcelas: Json };
+        Returns: string;
+      };
+      fin_registrar_movimento: {
+        Args: {
+          p_id: string;
+          p_parcela: string;
+          p_valor: number;
+          p_data: string;
+          p_observacoes: string;
+        };
+        Returns: string;
+      };
+      fin_estornar_movimento: { Args: { p_id: string; p_motivo: string }; Returns: undefined };
+      fin_cancelar_saldo: { Args: { p_id: string; p_motivo: string }; Returns: undefined };
+      fin_alterar_vencimento: { Args: { p_id: string; p_data: string }; Returns: undefined };
+      fin_editar_lancamento: {
+        Args: {
+          p_id: string;
+          p_descricao: string;
+          p_observacoes: string;
+          p_responsavel: string | null;
+        };
+        Returns: undefined;
+      };
+
       salvar_processo_hub: {
         Args: { p_id: string | null; p_dados: Json; p_clientes: string[] };
         Returns: string;

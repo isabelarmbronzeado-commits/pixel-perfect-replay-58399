@@ -122,6 +122,7 @@ function ClientesPage() {
       qc.invalidateQueries({ queryKey: ["clientes"] });
       qc.invalidateQueries({ queryKey: ["opcoes-processo"] });
       qc.invalidateQueries({ queryKey: ["processos"] });
+      qc.invalidateQueries({ queryKey: ["financeiro"] });
     },
     onError: (e: { code?: string }) =>
       setErro(
