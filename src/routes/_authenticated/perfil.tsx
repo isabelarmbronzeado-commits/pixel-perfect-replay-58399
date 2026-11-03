@@ -34,13 +34,13 @@ function Field({ label, err, children }: { label: string; err?: string | undefin
 function Perfil() {
   const qc = useQueryClient();
   const { data, isLoading, error } = useProfile();
-  const [f, setF] = useState({ nome_completo: "", telefone: "", oab_numero: "", oab_uf: "" });
+  const [f, setF] = useState({ nome_completo: "", telefone: "", oab_numero: "000", oab_uf: "PB" });
   const [errs, setErrs] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     const p = data?.profile;
-    if (p) setF({ nome_completo: p.nome_completo, telefone: p.telefone ?? "", oab_numero: p.oab_numero ?? "", oab_uf: p.oab_uf ?? "" });
+    if (p) setF({ nome_completo: p.nome_completo, telefone: p.telefone ?? "", oab_numero: p.oab_numero?.trim() || "000", oab_uf: p.oab_uf?.trim() || "PB" });
   }, [data?.profile]);
 
   if (isLoading) return <p className="text-sm text-muted-foreground">Carregando perfil…</p>;
