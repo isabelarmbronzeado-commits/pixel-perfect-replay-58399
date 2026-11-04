@@ -15,6 +15,12 @@ import {
   TIPO_HONORARIO,
   type Lancamento,
 } from "@/lib/financeiro";
+import {
+  parcelasParaEdicao,
+  erroEdicaoFinanceira,
+  type ClienteEdicaoFinanceira,
+} from "@/lib/financeiro-edicao";
+import { recebidoParcela } from "@/lib/financeiro";
 import { Button, Field, inputCls } from "@/components/hub/forms";
 import {
   Dialog,
@@ -28,12 +34,13 @@ type Linha = { valor: string; vencimento: string };
 export function LancamentoEditor({
   onClose,
   processoId = "",
-  lancamento,
+  lancamento: registroInicial,
 }: {
   onClose: () => void;
   processoId?: string;
   lancamento?: Lancamento;
 }) {
+  const lancamento = useRef(registroInicial).current;
   const qc = useQueryClient();
   const perfil = useProfile();
   const agora = useRelogioSP();
@@ -49,10 +56,16 @@ export function LancamentoEditor({
   );
   const [tipoHonorario, setTipoHonorario] = useState("contratual");
   const [valor, setValor] = useState("");
-  const [data, setData] = useState(agora.dia);
+  const [data, setData] = useState(lancamento?.data_lancamento ?? agora.dia);
   const [primeiro, setPrimeiro] = useState(agora.dia);
   const [qtd, setQtd] = useState(1);
-  const [parcelas, setParcelas] = useState<Linha[]>([]);
+  const [parcelas, setParcelas] = useState<Linha[]>(
+    () =>
+      lancamento?.fin_parcelas.map((p) => ({
+        valor: valorInput(p.valor_centavos),
+        vencimento: p.vencimento,
+      })) ?? [],
+  );
   const [obs, setObs] = useState(lancamento?.observacoes ?? "");
   const [erro, setErro] = useState<string | null>(null);
   function distribuir(total: string, quantidade: number, base: string) {
@@ -69,12 +82,18 @@ export function LancamentoEditor({
   const salvar = useMutation({
     mutationFn: async () => {
       if (lancamento) {
-        const { error } = await supabase.rpc("fin_editar_lancamento", {
+        const banco = supabase as unknown as ClienteEdicaoFinanceira;
+        const { error } = await banco.rpc("fin_atualizar_lancamento", {
+          p_operacao: chave.current,
           p_id: lancamento.id,
-          p_descricao: descricao.trim(),
-          p_observacoes: obs,
-          // Generated RPC types omit SQL parameter nullability; preserve NULL on the wire.
-          p_responsavel: (responsavel || null) as unknown as string,
+          p_versao: lancamento.updated_at,
+          p_dados: {
+            descricao: descricao.trim(),
+            observacoes: obs,
+            responsavel_id: responsavel || null,
+            data_lancamento: data,
+          },
+          p_parcelas: parcelasParaEdicao(lancamento, parcelas),
         });
         if (error) throw error;
         return;
@@ -107,13 +126,24 @@ export function LancamentoEditor({
       toast.success(lancamento ? "Lançamento atualizado." : "Lançamento e parcelas cadastrados.");
       onClose();
     },
-    onError: (e) => setErro(erroFinanceiro(e)),
+    onError: (e) => {
+      qc.invalidateQueries({ queryKey: ["financeiro"] });
+      setErro(erroEdicaoFinanceira(e) ?? (e instanceof Error ? e.message : erroFinanceiro(e)));
+    },
   });
   function submit(e: FormEvent) {
     e.preventDefault();
     if (salvar.isPending) return;
     setErro(null);
     if (!descricao.trim()) return setErro("Informe a descrição.");
+    if (!dataValida(data)) return setErro("Informe uma data de lançamento válida.");
+    if (lancamento) {
+      try {
+        parcelasParaEdicao(lancamento, parcelas);
+      } catch (e) {
+        return setErro(e instanceof Error ? e.message : "Confira as parcelas.");
+      }
+    }
     if (!lancamento) {
       const total = lerCentavos(valor);
       if (total === null) return setErro("Informe um valor positivo em reais. Ex.: 1.500,00.");
@@ -135,11 +165,11 @@ export function LancamentoEditor({
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>
-            {lancamento ? "Editar descrição / responsável" : "Novo lançamento financeiro"}
+            {lancamento ? "Editar lançamento financeiro" : "Novo lançamento financeiro"}
           </DialogTitle>
           <DialogDescription>
             {lancamento
-              ? "Valores e pagamentos ficam preservados. Corrija pagamentos por estorno e saldos previstos por cancelamento."
+              ? "Atualize a descrição, a data do lançamento, os valores e os vencimentos. Os recebimentos e pagamentos já registrados permanecem no histórico."
               : "Cadastre o valor previsto. Recebimentos e pagamentos são registrados separadamente quando acontecerem."}
           </DialogDescription>
         </DialogHeader>
@@ -324,6 +354,90 @@ export function LancamentoEditor({
                     <p className="text-sm font-medium">Soma das parcelas: {moeda(soma)}</p>
                   </fieldset>
                 )}
+              </>
+            )}
+            {lancamento && (
+              <>
+                <Field label="Data do lançamento *">
+                  <input
+                    required
+                    type="date"
+                    className={inputCls}
+                    value={data}
+                    onChange={(e) => setData(e.target.value)}
+                  />
+                </Field>
+                <div className="rounded-md bg-muted p-3 text-sm">
+                  <p>
+                    Valor total atualizado: <strong>{moeda(soma)}</strong>
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Ajuste os valores das parcelas abaixo para alterar o total do lançamento.
+                  </p>
+                </div>
+                <fieldset className="min-w-0 space-y-4 rounded-md border border-border p-3 sm:col-span-2">
+                  <legend className="px-1 text-sm font-medium">
+                    Valores e vencimentos das parcelas
+                  </legend>
+                  <p className="text-xs text-muted-foreground">
+                    Alterar o previsto não registra um pagamento. O saldo será recalculado
+                    descontando somente os pagamentos efetivos. Aumentar uma parcela quitada gera
+                    saldo adicional; parcelas canceladas ficam preservadas.
+                  </p>
+                  {parcelas.map((linha, i) => {
+                    const p = lancamento.fin_parcelas[i]!;
+                    const recebido = recebidoParcela(p);
+                    const previsto = lerCentavos(linha.valor);
+                    return (
+                      <div key={p.id} className="space-y-2 rounded-md bg-muted/40 p-3">
+                        <p className="text-sm font-medium">
+                          Parcela {p.numero}/{lancamento.numero_parcelas}
+                          {p.cancelado_em ? " · Cancelada" : ""}
+                        </p>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <Field label={`Valor da parcela ${p.numero} (R$) *`}>
+                            <input
+                              required
+                              disabled={!!p.cancelado_em}
+                              inputMode="decimal"
+                              className={inputCls}
+                              value={linha.valor}
+                              onChange={(e) =>
+                                setParcelas((old) =>
+                                  old.map((item, k) =>
+                                    k === i ? { ...item, valor: e.target.value } : item,
+                                  ),
+                                )
+                              }
+                            />
+                          </Field>
+                          <Field label={`Vencimento da parcela ${p.numero} *`}>
+                            <input
+                              required
+                              disabled={!!p.cancelado_em}
+                              type="date"
+                              className={inputCls}
+                              value={linha.vencimento}
+                              onChange={(e) =>
+                                setParcelas((old) =>
+                                  old.map((item, k) =>
+                                    k === i ? { ...item, vencimento: e.target.value } : item,
+                                  ),
+                                )
+                              }
+                            />
+                          </Field>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          Já recebido/pago: {moeda(recebido)} · Saldo após alteração:{" "}
+                          {previsto === null
+                            ? "Confira o valor"
+                            : moeda(p.cancelado_em ? 0 : Math.max(0, previsto - recebido))}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </fieldset>
               </>
             )}
             <Field label="Observações" className="sm:col-span-2">

@@ -80,6 +80,11 @@ beforeEach(() => {
   }));
 });
 describe("Filtro financeiro por área", () => {
+  it("abre a edição diretamente na parcela sem cancelá-la", () => {
+    render(<FinanceiroWorkspace />);
+    fireEvent.click(screen.getAllByRole("button", { name: "Editar" })[0]!);
+    expect(screen.getByText("Editor financeiro aberto")).toBeInTheDocument();
+  });
   it("aplica a mesma seleção aos registros e aos dados dos gráficos", async () => {
     render(<FinanceiroWorkspace />);
     expect(await screen.findByTestId("graficos-areas")).toHaveTextContent("Criminal|Família");

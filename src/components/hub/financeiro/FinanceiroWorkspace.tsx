@@ -546,25 +546,29 @@ export function FinanceiroWorkspace({ processoId }: { processoId?: string }) {
                                 {p.motivo_cancelamento}
                               </p>
                             )}
-                            {saldoAberto(p) > 0 && (
-                              <div className="flex flex-wrap gap-1">
-                                <Button onClick={() => setAcao({ tipo: "registrar", parcela: p })}>
-                                  {p.lancamento.natureza === "receber" ? "Receber" : "Pagar"}
-                                </Button>
-                                <Button
-                                  variant="outline"
-                                  onClick={() => setAcao({ tipo: "vencimento", parcela: p })}
-                                >
-                                  Vencimento
-                                </Button>
-                                <Button
-                                  variant="danger"
-                                  onClick={() => setAcao({ tipo: "cancelar", parcela: p })}
-                                >
-                                  Cancelar saldo
-                                </Button>
-                              </div>
-                            )}
+                            <div className="flex flex-wrap gap-1">
+                              <Button
+                                variant="outline"
+                                onClick={() => setEditor({ lancamento: p.lancamento })}
+                              >
+                                Editar
+                              </Button>
+                              {saldoAberto(p) > 0 && (
+                                <>
+                                  <Button
+                                    onClick={() => setAcao({ tipo: "registrar", parcela: p })}
+                                  >
+                                    {p.lancamento.natureza === "receber" ? "Receber" : "Pagar"}
+                                  </Button>
+                                  <Button
+                                    variant="danger"
+                                    onClick={() => setAcao({ tipo: "cancelar", parcela: p })}
+                                  >
+                                    Cancelar saldo
+                                  </Button>
+                                </>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -597,8 +601,8 @@ export function FinanceiroWorkspace({ processoId }: { processoId?: string }) {
                               : "Terceiros"}
                         </p>
                         <p className="text-sm">
-                          Valor original: {moeda(l.valor_centavos)} · {l.numero_parcelas} parcela(s)
-                          · {formatarData(l.data_lancamento)}
+                          Valor do lançamento: {moeda(l.valor_centavos)} · {l.numero_parcelas}{" "}
+                          parcela(s) · {formatarData(l.data_lancamento)}
                         </p>
                         {l.observacoes && (
                           <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">
@@ -608,7 +612,7 @@ export function FinanceiroWorkspace({ processoId }: { processoId?: string }) {
                       </div>
                       <Button variant="outline" onClick={() => setEditor({ lancamento: l })}>
                         <Pencil className="h-4 w-4" />
-                        Editar descrição / responsável
+                        Editar lançamento
                       </Button>
                     </li>
                   ))}
@@ -666,6 +670,7 @@ export function FinanceiroWorkspace({ processoId }: { processoId?: string }) {
       )}
       {editor && (
         <LancamentoEditor
+          key={editor.lancamento?.id ?? "novo"}
           {...editor}
           {...(processoId ? { processoId } : {})}
           onClose={() => setEditor(null)}
