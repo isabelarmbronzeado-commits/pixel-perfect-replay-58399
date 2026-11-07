@@ -1,8 +1,9 @@
+import { ClienteDocumentos } from "@/components/hub/clientes/ClienteDocumentos";
 import { StatusBadge } from "@/components/hub/StatusBadge";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { MessageCircle, Pencil, Plus, Search, Users } from "lucide-react";
+import { FolderOpen, MessageCircle, Pencil, Plus, Search, Users } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Empty, PageHeader, Panel } from "@/components/hub/kit";
@@ -71,6 +72,8 @@ const vazio = {
 
 function ClientesPage() {
   const qc = useQueryClient();
+  const [pasta, setPasta] = useState<{ id: string; nome: string } | null>(null);
+  const [ocupadoDocumentos, setOcupadoDocumentos] = useState(false);
   const [busca, setBusca] = useState("");
   const [edit, setEdit] = useState<{ id?: string; v: typeof vazio } | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -216,7 +219,14 @@ function ClientesPage() {
                 <li key={c.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
                   <div className="min-w-0">
                     <p className="font-medium text-foreground">
-                      {c.nome}{" "}
+                      <button
+                        type="button"
+                        className="text-left underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                        onClick={() => setPasta({ id: c.id, nome: c.nome })}
+                        aria-label={`Abrir documentos de ${c.nome}`}
+                      >
+                        {c.nome}
+                      </button>{" "}
                       <span className="ml-1 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
                         {c.tipo}
                       </span>
@@ -252,7 +262,11 @@ function ClientesPage() {
                       <p className="mt-1 text-xs italic text-muted-foreground">{c.observacoes}</p>
                     )}
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="outline" onClick={() => setPasta({ id: c.id, nome: c.nome })}>
+                      <FolderOpen className="h-4 w-4" />
+                      Documentos
+                    </Button>
                     {wa && (
                       <a
                         href={wa}
@@ -294,6 +308,35 @@ function ClientesPage() {
         )}
       </Panel>
 
+      <Dialog open={!!pasta} onOpenChange={(o) => !o && !ocupadoDocumentos && setPasta(null)}>
+        <DialogContent
+          className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+          onEscapeKeyDown={(e) => ocupadoDocumentos && e.preventDefault()}
+          onPointerDownOutside={(e) => ocupadoDocumentos && e.preventDefault()}
+        >
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FolderOpen className="h-5 w-5 shrink-0" />
+              Documentos do cliente
+            </DialogTitle>
+            <DialogDescription className="break-words">
+              {pasta?.nome} · Contratos, procurações e outros documentos do cadastro.
+            </DialogDescription>
+          </DialogHeader>
+          {pasta && (
+            <ClienteDocumentos
+              key={pasta.id}
+              clienteId={pasta.id}
+              onBusyChange={setOcupadoDocumentos}
+            />
+          )}
+          <div className="flex justify-end">
+            <Button variant="outline" disabled={ocupadoDocumentos} onClick={() => setPasta(null)}>
+              Fechar
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       <Dialog open={!!edit} onOpenChange={(o) => !o && !salvar.isPending && setEdit(null)}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
