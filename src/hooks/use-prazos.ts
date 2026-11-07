@@ -1,3 +1,4 @@
+import { completarIdentificacao } from "@/lib/acesso-privado";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -36,7 +37,7 @@ export function usePrazos() {
         registros.push(...data);
         if (data.length < 500) break;
       }
-      return registros;
+      return completarIdentificacao(supabase, registros);
     },
   });
 }

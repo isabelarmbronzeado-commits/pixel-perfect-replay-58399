@@ -1,3 +1,4 @@
+import { podeEditarRegistro } from "@/lib/acesso-privado";
 import { useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -233,12 +234,14 @@ export function LancamentoEditor({
                     onChange={(e) => setProcesso(e.target.value)}
                   >
                     <option value="">Sem processo / sem área vinculada</option>
-                    {processos.data?.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.numero || p.titulo} · {p.area || "Sem área"}
-                        {p.arquivado ? " (arquivado)" : ""}
-                      </option>
-                    ))}
+                    {processos.data
+                      ?.filter((p) => podeEditarRegistro(p, perfil.data?.profile?.id))
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.numero || p.titulo} · {p.area || "Sem área"}
+                          {p.arquivado ? " (arquivado)" : ""}
+                        </option>
+                      ))}
                   </select>
                 </Field>
               </>

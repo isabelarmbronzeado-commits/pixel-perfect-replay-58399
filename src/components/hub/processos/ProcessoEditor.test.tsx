@@ -15,6 +15,8 @@ vi.mock("@/hooks/use-processos", () => ({
     data: {
       clientes: [{ id: "cliente", nome: "Cliente de teste" }],
       pessoas: [
+        { id: "colega-1", nome_completo: "Colega Um", email: "", ativo: true },
+        { id: "colega-2", nome_completo: "Colega Dois", email: "", ativo: true },
         {
           id: "advogada",
           nome_completo: "Advogada de teste",
@@ -47,6 +49,22 @@ function abrir() {
   return onSaved;
 }
 describe("Cadastro de processo", () => {
+  it("envia os dois participantes no mesmo salvamento do processo e dos clientes", async () => {
+    const onSaved = abrir();
+    fireEvent.click(screen.getByLabelText("Cliente de teste"));
+    fireEvent.click(screen.getByLabelText("Colega Um"));
+    fireEvent.click(screen.getByLabelText("Colega Dois"));
+    rpc.mockResolvedValueOnce({ data: "compartilhado", error: null });
+    fireEvent.click(screen.getByText("Salvar processo"));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith("compartilhado"));
+    expect(rpc).toHaveBeenCalledWith(
+      "salvar_processo_compartilhado",
+      expect.objectContaining({
+        p_participantes: ["colega-1", "colega-2"],
+        p_clientes: ["cliente"],
+      }),
+    );
+  });
   it("não grava sem cliente e salva os vínculos na mesma operação", async () => {
     const onSaved = abrir();
     fireEvent.click(screen.getByText("Salvar processo"));
@@ -57,7 +75,7 @@ describe("Cadastro de processo", () => {
     fireEvent.click(screen.getByText("Salvar processo"));
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith("novo-id"));
     expect(rpc).toHaveBeenCalledWith(
-      "salvar_processo_hub",
+      "salvar_processo_compartilhado",
       expect.objectContaining({
         p_id: null,
         p_clientes: ["cliente"],

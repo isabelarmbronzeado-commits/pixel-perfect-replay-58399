@@ -1,3 +1,4 @@
+import { useAcesso } from "@/hooks/use-acesso";
 import { Link } from "@tanstack/react-router";
 import { useAgenda } from "@/hooks/use-agenda";
 import { useGoogleAgenda } from "@/hooks/use-google-agenda";
@@ -8,6 +9,7 @@ import { compromissoDoGoogle, pendentesNoPeriodo } from "@/lib/agenda-unificada"
 import { somarDias } from "@/lib/prazos";
 import { Button } from "@/components/hub/forms";
 export function AgendaResumo() {
+  const acesso = useAcesso();
   const agora = useRelogioSP(),
     q = useGoogleAgenda({ inicio: agora.dia, fim: somarDias(agora.dia, 1) }),
     locais = useAgenda(),
@@ -70,9 +72,11 @@ export function AgendaResumo() {
                 {c.titulo}
               </Link>
               <p className="text-xs text-yellow-800 dark:text-yellow-200">
-                {c.status === "cancelado"
-                  ? "Cancelamento pendente no Google"
-                  : "Pendente de envio ao Google"}
+                {!acesso.data?.google || c.proprietario_id !== acesso.data?.id
+                  ? "Compromisso do hub"
+                  : c.status === "cancelado"
+                    ? "Cancelamento pendente no Google"
+                    : "Pendente de envio ao Google"}
               </p>
             </li>
           ))}
@@ -84,8 +88,9 @@ export function AgendaResumo() {
         Abrir agenda →
       </Link>
       <p className="text-xs text-muted-foreground">
-        Agenda Jurídica do Google · atualizada ao consultar. As notificações do Google seguem as
-        configurações do seu calendário.
+        {acesso.data?.google
+          ? "Sua Agenda Jurídica Google e os compromissos visíveis no hub."
+          : "Sua agenda manual e os compromissos dos processos compartilhados."}
       </p>
     </div>
   );

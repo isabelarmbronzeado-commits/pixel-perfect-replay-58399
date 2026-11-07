@@ -1,3 +1,4 @@
+import { completarIdentificacao } from "@/lib/acesso-privado";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Compromisso } from "@/lib/agenda";
@@ -21,7 +22,7 @@ export function useAgenda() {
         registros.push(...data);
         if (data.length < 500) break;
       }
-      return registros;
+      return completarIdentificacao(supabase, registros);
     },
   });
 }

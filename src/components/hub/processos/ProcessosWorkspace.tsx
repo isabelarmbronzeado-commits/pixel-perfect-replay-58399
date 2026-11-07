@@ -1,3 +1,5 @@
+import { useProfile } from "@/hooks/use-profile";
+import { podeEditarRegistro } from "@/lib/acesso-privado";
 import { StatusBadge } from "@/components/hub/StatusBadge";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -29,6 +31,7 @@ export function ProcessosWorkspace({
   dashboard?: boolean;
   initialId?: string | undefined;
 }) {
+  const perfil = useProfile();
   const qc = useQueryClient();
   const q = useProcessos();
   const prazos = usePrazos();
@@ -290,6 +293,7 @@ export function ProcessosWorkspace({
                         </Button>
                         <Button
                           variant="outline"
+                          disabled={!podeEditarRegistro(p, perfil.data?.profile?.id)}
                           aria-label={`Editar ${p.titulo}`}
                           onClick={() => {
                             setAberto(null);
@@ -301,7 +305,9 @@ export function ProcessosWorkspace({
                         {estaArquivado(p) && (
                           <Button
                             variant="outline"
-                            disabled={reabrir.isPending}
+                            disabled={
+                              reabrir.isPending || !podeEditarRegistro(p, perfil.data?.profile?.id)
+                            }
                             aria-label={`Reabrir ${p.titulo}`}
                             onClick={() =>
                               window.confirm(

@@ -192,7 +192,7 @@ export function ClienteDocumentos({
                   <Download className="h-4 w-4" />
                   Baixar
                 </Button>
-                {perfil.data?.isAdmin && (
+                {perfil.data?.profile?.id && (
                   <Button
                     variant="danger"
                     disabled={busy}

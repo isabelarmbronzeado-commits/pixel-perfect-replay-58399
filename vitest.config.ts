@@ -8,6 +8,7 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
+    exclude: ["src/lib/src/**", "src/lib/ClienteDocumentos.test.tsx"],
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
   },
   resolve: {

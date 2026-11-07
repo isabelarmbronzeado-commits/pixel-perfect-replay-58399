@@ -62,7 +62,7 @@ function Dashboard() {
     agora.dia,
   );
   const valorFinanceiro = (centavos: number) =>
-    !perfil.data?.isAdmin
+    !perfil.data?.profile?.id
       ? "Restrito"
       : financeiro.isError
         ? "Indisponível"
@@ -108,7 +108,7 @@ function Dashboard() {
               <ListPlus className="h-4 w-4" />
               Novo prazo / tarefa
             </Button>
-            {perfil.data?.isAdmin && (
+            {perfil.data?.profile?.id && (
               <Button variant="copper" onClick={() => setNovoLancamento(true)}>
                 <ReceiptText className="h-4 w-4" />
                 Novo lançamento

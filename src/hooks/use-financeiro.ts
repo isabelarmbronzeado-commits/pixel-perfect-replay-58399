@@ -1,3 +1,4 @@
+import { completarIdentificacao } from "@/lib/acesso-privado";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useProfile } from "@/hooks/use-profile";
@@ -7,17 +8,14 @@ export function useFinanceiro() {
   const perfil = useProfile();
   return useQuery({
     queryKey: ["financeiro"],
-    enabled: !!perfil.data?.isAdmin,
+    enabled: !!perfil.data?.profile?.id,
     staleTime: 30000,
     queryFn: async () => {
       const id = perfil.data?.profile?.id;
       if (!id) throw { code: "42501" };
-      const [ativo, admin] = await Promise.all([
-        supabase.rpc("is_active_member", { _user_id: id }),
-        supabase.rpc("has_role", { _user_id: id, _role: "admin" }),
-      ]);
-      if (ativo.error || admin.error) throw ativo.error ?? admin.error;
-      if (!ativo.data || !admin.data) throw { code: "42501" };
+      const ativo = await supabase.rpc("is_active_member", { _user_id: id });
+      if (ativo.error) throw ativo.error;
+      if (!ativo.data) throw { code: "42501" };
       const lancamentos: Omit<Lancamento, "fin_parcelas">[] = [];
       const parcelas: Omit<Parcela, "fin_movimentos">[] = [];
       const movimentos: Movimento[] = [];
@@ -66,10 +64,13 @@ export function useFinanceiro() {
         lista.push({ ...p, fin_movimentos: porParcela.get(p.id) ?? [] });
         porLancamento.set(p.lancamento_id, lista);
       }
-      return lancamentos.map((l) => ({
-        ...l,
-        fin_parcelas: (porLancamento.get(l.id) ?? []).sort((a, b) => a.numero - b.numero),
-      }));
+      return completarIdentificacao(
+        supabase,
+        lancamentos.map((l) => ({
+          ...l,
+          fin_parcelas: (porLancamento.get(l.id) ?? []).sort((a, b) => a.numero - b.numero),
+        })),
+      );
     },
   });
 }

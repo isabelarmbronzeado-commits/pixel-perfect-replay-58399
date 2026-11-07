@@ -1,3 +1,6 @@
+import { bancoPrivado } from "./acesso-privado";
+import type { Database } from "@/integrations/supabase/types";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { OFFICE_CALENDAR_ID } from "./google-calendar-config";
 import { instanteSP, formCompromisso, type Compromisso } from "./agenda";
@@ -48,6 +51,10 @@ export async function gravarAgendaUnificada(
   });
   if (erroAtivo || ativo !== true)
     return falha("ACESSO_NEGADO", "Sua conta precisa estar ativa no escritório.");
+  const { data: google, error: eg } = await bancoPrivado(
+    d.banco as unknown as SupabaseClient<Database>,
+  ).rpc("hub_google_permitido", {});
+  if (eg || !google) return falha("ACESSO_NEGADO", "A conexão Google é exclusiva da proprietária.");
   const validado = salvarUnificadoSchema.safeParse(input);
   if (!validado.success)
     return falha(
@@ -280,6 +287,10 @@ export async function gravarAgendaUnificada(
 export async function publicarCompromisso(id: string, d: Deps): Promise<ResultadoGravacao> {
   const { data: ativo, error } = await d.banco.rpc("is_active_member", { _user_id: d.userId });
   if (error || ativo !== true) return falha("ACESSO_NEGADO", "Sua conta precisa estar ativa.");
+  const { data: google, error: eg } = await bancoPrivado(
+    d.banco as unknown as SupabaseClient<Database>,
+  ).rpc("hub_google_permitido", {});
+  if (eg || !google) return falha("ACESSO_NEGADO", "A conexão Google é exclusiva da proprietária.");
   const { data: anterior, error: ev } = await d.banco
     .from("agenda_google_vinculos")
     .select("*")

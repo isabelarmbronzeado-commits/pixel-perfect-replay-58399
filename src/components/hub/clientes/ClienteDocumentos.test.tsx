@@ -16,7 +16,9 @@ const m = vi.hoisted(() => ({
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: { from: m.from, storage: { from: m.bucket } },
 }));
-vi.mock("@/hooks/use-profile", () => ({ useProfile: () => ({ data: { isAdmin: m.admin } }) }));
+vi.mock("@/hooks/use-profile", () => ({
+  useProfile: () => ({ data: { isAdmin: m.admin, profile: { id: "dono" } } }),
+}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: m.error } }));
 const doc = {
   id: "doc",
@@ -108,13 +110,13 @@ describe("Pasta privada de documentos do cliente", () => {
     await screen.findByRole("alert");
     expect(screen.queryByText("Nenhum documento vinculado.")).toBeNull();
   });
-  it("oculta exclusão para advogado e exige download autenticado", async () => {
+  it("permite ao proprietário da pasta baixar sem link público", async () => {
     m.admin = false;
     m.range.mockResolvedValue({ data: [doc], error: null });
     m.download.mockResolvedValue({ error: { code: "401" } });
     setup();
     await screen.findByText("Contrato.pdf");
-    expect(screen.queryByRole("button", { name: "Excluir Contrato.pdf" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Excluir Contrato.pdf" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Baixar Contrato.pdf" }));
     await waitFor(() => expect(m.download).toHaveBeenCalledWith("cliente/doc.pdf"));
   });

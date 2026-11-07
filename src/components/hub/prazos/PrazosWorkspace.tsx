@@ -1,3 +1,5 @@
+import { useAcesso } from "@/hooks/use-acesso";
+import { bancoPrivado, podeEditarRegistro } from "@/lib/acesso-privado";
 import { enviarCompromissoGoogle } from "@/lib/agenda-unificada.functions";
 import { StatusBadge } from "@/components/hub/StatusBadge";
 import { statusClasses } from "@/lib/status";
@@ -37,16 +39,21 @@ import { PrazoEditor } from "./PrazoEditor";
 
 export function PrazosWorkspace({
   processoId,
+  readOnly = false,
   prazoInicial,
 }: {
   processoId?: string;
+  readOnly?: boolean;
   prazoInicial?: string | undefined;
 }) {
+  const acesso = useAcesso();
   const qc = useQueryClient();
   const adicionarAgenda = useMutation({
     mutationFn: async (id: string) => {
       const { data, error } = await supabase.rpc("agenda_criar_do_prazo", { p_prazo: id });
       if (error) throw error;
+      if (!acesso.data?.google)
+        return { ok: true as const, mensagem: "Compromisso incluído na sua agenda do hub." };
       const r = await enviarCompromissoGoogle({ data: { id: data } });
       if (!r.ok) throw new Error(r.mensagem);
       return r;
@@ -72,12 +79,13 @@ export function PrazosWorkspace({
     if (!prazoInicial || prazoInicial === abertoInicial.current || !q.data) return;
     const encontrado = q.data.find((p) => p.id === prazoInicial);
     abertoInicial.current = prazoInicial;
-    if (encontrado) setEditor({ prazo: encontrado });
+    if (encontrado && podeEditarRegistro(encontrado, acesso.data?.id))
+      setEditor({ prazo: encontrado });
   }, [prazoInicial, q.data]);
   const autores = useQuery({
     queryKey: ["autores-historico"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("profiles").select("id,nome_completo,email");
+      const { data, error } = await bancoPrivado(supabase).rpc("hub_equipe", {});
       if (error) throw error;
       return data;
     },
@@ -187,13 +195,13 @@ export function PrazosWorkspace({
           <p className="text-xs text-muted-foreground">
             Conclusão registrada em{" "}
             {new Date(p.concluido_em).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} ·
-            Por {autor?.nome_completo || autor?.email || "usuário registrado"}.
+            Por {autor?.nome_completo || "" || "usuário registrado"}.
           </p>
         )}
         <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
-            disabled={alterar.isPending}
+            disabled={alterar.isPending || !podeEditarRegistro(p, acesso.data?.id)}
             aria-label={`Editar ${p.titulo}`}
             onClick={() => setEditor({ prazo: p })}
           >
@@ -204,14 +212,14 @@ export function PrazosWorkspace({
             <>
               <Button
                 variant="outline"
-                disabled={adicionarAgenda.isPending}
+                disabled={adicionarAgenda.isPending || !podeEditarRegistro(p, acesso.data?.id)}
                 onClick={() => adicionarAgenda.mutate(p.id)}
               >
                 <CalendarDays className="h-4 w-4" />
                 Adicionar à agenda
               </Button>
               <Button
-                disabled={alterar.isPending}
+                disabled={alterar.isPending || !podeEditarRegistro(p, acesso.data?.id)}
                 onClick={() => alterar.mutate({ id: p.id, status: "concluido" })}
               >
                 <Check className="h-4 w-4" />
@@ -220,7 +228,7 @@ export function PrazosWorkspace({
               {p.status === "pendente" && (
                 <Button
                   variant="outline"
-                  disabled={alterar.isPending}
+                  disabled={alterar.isPending || !podeEditarRegistro(p, acesso.data?.id)}
                   onClick={() => alterar.mutate({ id: p.id, status: "em_andamento" })}
                 >
                   <Clock className="h-4 w-4" />
@@ -231,7 +239,7 @@ export function PrazosWorkspace({
           ) : (
             <Button
               variant="outline"
-              disabled={alterar.isPending}
+              disabled={alterar.isPending || !podeEditarRegistro(p, acesso.data?.id)}
               onClick={() => alterar.mutate({ id: p.id, status: "pendente" })}
             >
               <RotateCcw className="h-4 w-4" />
@@ -383,7 +391,7 @@ export function PrazosWorkspace({
     <div className="mx-auto max-w-7xl space-y-4">
       {processoId ? (
         <div className="flex justify-end">
-          <Button onClick={() => setEditor({ prazo: null })}>
+          <Button disabled={readOnly} onClick={() => setEditor({ prazo: null })}>
             <Plus className="h-4 w-4" />
             Novo prazo / tarefa
           </Button>
@@ -393,7 +401,7 @@ export function PrazosWorkspace({
           title="Prazos e tarefas"
           subtitle="Vencimentos conferidos manualmente · America/Sao_Paulo"
           actions={
-            <Button onClick={() => setEditor({ prazo: null })}>
+            <Button disabled={readOnly} onClick={() => setEditor({ prazo: null })}>
               <Plus className="h-4 w-4" />
               Novo prazo / tarefa
             </Button>

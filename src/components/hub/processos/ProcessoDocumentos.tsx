@@ -9,7 +9,13 @@ import { formatarData } from "@/lib/documento";
 import type { Tables } from "@/integrations/supabase/types";
 
 type Documento = Tables<"processo_documentos">;
-export function ProcessoDocumentos({ processoId }: { processoId: string }) {
+export function ProcessoDocumentos({
+  processoId,
+  readOnly = false,
+}: {
+  processoId: string;
+  readOnly?: boolean;
+}) {
   const qc = useQueryClient();
   const perfil = useProfile();
   const input = useRef<HTMLInputElement>(null);
@@ -116,26 +122,28 @@ export function ProcessoDocumentos({ processoId }: { processoId: string }) {
         Documentos privados · Até 20 MB por arquivo. Mantenha uma cópia externa dos documentos; o
         backup do banco não substitui o backup dos arquivos.
       </p>
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="text-sm">
-          Arquivo
-          <input
-            ref={input}
-            type="file"
-            accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xls,.xlsx,.txt"
-            className="mt-1 block max-w-full text-sm"
-            onChange={escolher}
-            disabled={upload.isPending}
-          />
-        </label>
-        <Button
-          disabled={!arquivo || upload.isPending}
-          onClick={() => arquivo && upload.mutate(arquivo)}
-        >
-          <Upload className="h-4 w-4" />
-          {upload.isPending ? "Enviando…" : "Enviar documento"}
-        </Button>
-      </div>
+      {!readOnly && (
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="text-sm">
+            Arquivo
+            <input
+              ref={input}
+              type="file"
+              accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xls,.xlsx,.txt"
+              className="mt-1 block max-w-full text-sm"
+              onChange={escolher}
+              disabled={upload.isPending}
+            />
+          </label>
+          <Button
+            disabled={!arquivo || upload.isPending}
+            onClick={() => arquivo && upload.mutate(arquivo)}
+          >
+            <Upload className="h-4 w-4" />
+            {upload.isPending ? "Enviando…" : "Enviar documento"}
+          </Button>
+        </div>
+      )}
       {q.isPending ? (
         <p>Carregando documentos…</p>
       ) : q.isError ? (
@@ -170,7 +178,7 @@ export function ProcessoDocumentos({ processoId }: { processoId: string }) {
                   <Download className="h-4 w-4" />
                   Baixar
                 </Button>
-                {perfil.data?.isAdmin && (
+                {!readOnly && perfil.data?.profile?.id && (
                   <Button
                     variant="danger"
                     disabled={remover.isPending || upload.isPending}

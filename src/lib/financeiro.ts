@@ -3,6 +3,7 @@ import type { Tables } from "@/integrations/supabase/types";
 export type Movimento = Tables<"fin_movimentos">;
 export type Parcela = Tables<"fin_parcelas"> & { fin_movimentos: Movimento[] };
 export type Lancamento = Tables<"fin_lancamentos"> & {
+  proprietario_id?: string;
   fin_parcelas: Parcela[];
   clientes: { nome: string } | null;
   processos: {

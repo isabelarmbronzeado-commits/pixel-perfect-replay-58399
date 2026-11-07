@@ -1,3 +1,5 @@
+import { useProfile } from "@/hooks/use-profile";
+import { bancoPrivado, podeEditarRegistro } from "@/lib/acesso-privado";
 import { StatusBadge } from "@/components/hub/StatusBadge";
 import { AgendaWorkspace } from "@/components/hub/agenda/AgendaWorkspace";
 import { useState, type FormEvent } from "react";
@@ -27,6 +29,8 @@ export function ProcessoDetalhes({
   onClose: () => void;
   onEdit: () => void;
 }) {
+  const perfil = useProfile();
+  const readOnly = !podeEditarRegistro(p, perfil.data?.profile?.id);
   const [aba, setAba] = useState("resumo");
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -85,19 +89,25 @@ export function ProcessoDetalhes({
               </p>
             </div>
             <div>
-              <Button onClick={onEdit}>Editar processo</Button>
+              {readOnly ? (
+                <p className="text-sm text-muted-foreground">
+                  Compartilhado para consulta. Somente o proprietário pode editar.
+                </p>
+              ) : (
+                <Button onClick={onEdit}>Editar processo / compartilhamento</Button>
+              )}
             </div>
           </>
         ) : aba === "histórico" ? (
-          <Historico processoId={p.id} />
+          <Historico processoId={p.id} readOnly={readOnly} />
         ) : aba === "documentos" ? (
-          <ProcessoDocumentos processoId={p.id} />
+          <ProcessoDocumentos processoId={p.id} readOnly={readOnly} />
         ) : aba === "prazos" ? (
-          <PrazosWorkspace processoId={p.id} />
+          <PrazosWorkspace processoId={p.id} readOnly={readOnly} />
         ) : aba === "compromissos" ? (
-          <AgendaWorkspace processoId={p.id} />
+          <AgendaWorkspace processoId={p.id} readOnly={readOnly} />
         ) : aba === "financeiro" ? (
-          <FinanceiroWorkspace processoId={p.id} />
+          <FinanceiroWorkspace processoId={p.id} readOnly={readOnly} />
         ) : (
           <p className="rounded-md bg-muted p-4 text-sm">
             Este módulo ainda está em construção. Nenhum registro de {aba} é consultado ou criado
@@ -108,7 +118,7 @@ export function ProcessoDetalhes({
     </Dialog>
   );
 }
-function Historico({ processoId }: { processoId: string }) {
+function Historico({ processoId, readOnly = false }: { processoId: string; readOnly?: boolean }) {
   const qc = useQueryClient();
   const [descricao, setDescricao] = useState("");
   const [data, setData] = useState(() =>
@@ -130,7 +140,7 @@ function Historico({ processoId }: { processoId: string }) {
   const autores = useQuery({
     queryKey: ["autores-historico"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("profiles").select("id,nome_completo,email");
+      const { data, error } = await bancoPrivado(supabase).rpc("hub_equipe", {});
       if (error) throw error;
       return data;
     },
@@ -155,30 +165,32 @@ function Historico({ processoId }: { processoId: string }) {
   }
   return (
     <div className="space-y-4">
-      <form onSubmit={submit} className="space-y-3">
-        <Field label="Data">
-          <input
-            required
-            type="date"
-            className={inputCls}
-            value={data}
-            onChange={(e) => setData(e.target.value)}
-          />
-        </Field>
-        <Field label="Descrição da movimentação">
-          <textarea
-            required
-            maxLength={10000}
-            className={inputCls}
-            rows={3}
-            value={descricao}
-            onChange={(e) => setDescricao(e.target.value)}
-          />
-        </Field>
-        <Button type="submit" disabled={add.isPending || !descricao.trim()}>
-          {add.isPending ? "Registrando…" : "Registrar movimentação"}
-        </Button>
-      </form>
+      {!readOnly && (
+        <form onSubmit={submit} className="space-y-3">
+          <Field label="Data">
+            <input
+              required
+              type="date"
+              className={inputCls}
+              value={data}
+              onChange={(e) => setData(e.target.value)}
+            />
+          </Field>
+          <Field label="Descrição da movimentação">
+            <textarea
+              required
+              maxLength={10000}
+              className={inputCls}
+              rows={3}
+              value={descricao}
+              onChange={(e) => setDescricao(e.target.value)}
+            />
+          </Field>
+          <Button type="submit" disabled={add.isPending || !descricao.trim()}>
+            {add.isPending ? "Registrando…" : "Registrar movimentação"}
+          </Button>
+        </form>
+      )}
       {q.isPending ? (
         <p>Carregando histórico…</p>
       ) : q.isError ? (
@@ -197,8 +209,7 @@ function Historico({ processoId }: { processoId: string }) {
             return (
               <li key={h.id} className="space-y-1 py-3 text-sm">
                 <p className="font-medium">
-                  {formatarData(h.data)} ·{" "}
-                  {autor?.nome_completo || autor?.email || "Autor não disponível"}
+                  {formatarData(h.data)} · {autor?.nome_completo || "Autor não disponível"}
                 </p>
                 <p className="whitespace-pre-wrap break-words">{h.descricao}</p>
               </li>

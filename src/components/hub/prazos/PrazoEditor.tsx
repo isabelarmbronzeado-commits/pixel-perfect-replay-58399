@@ -1,3 +1,4 @@
+import { podeEditarRegistro } from "@/lib/acesso-privado";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -138,13 +139,15 @@ export function PrazoEditor({
                 <option value="">
                   {processos.isPending ? "Carregando processos…" : "Selecione um processo"}
                 </option>
-                {processos.data?.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.numero ? `${p.numero} · ` : ""}
-                    {p.titulo}
-                    {p.arquivado ? " (arquivado)" : ""}
-                  </option>
-                ))}
+                {processos.data
+                  ?.filter((p) => podeEditarRegistro(p, perfil.data?.profile?.id))
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.numero ? `${p.numero} · ` : ""}
+                      {p.titulo}
+                      {p.arquivado ? " (arquivado)" : ""}
+                    </option>
+                  ))}
               </select>
             </Field>
             {processos.isError && (

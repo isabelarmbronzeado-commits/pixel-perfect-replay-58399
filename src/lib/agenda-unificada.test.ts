@@ -20,7 +20,7 @@ const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { sta
 function deps(etag: string | null = null) {
   const rpc = vi.fn().mockImplementation(async (nome: string) => ({
     data:
-      nome === "is_active_member"
+      nome === "is_active_member" || nome === "hub_google_permitido"
         ? true
         : nome === "agenda_google_preparar"
           ? { compromisso: { id }, vinculo: { evento_id: gid, operacao_id: op, etag } }
@@ -36,6 +36,15 @@ function deps(etag: string | null = null) {
   };
 }
 describe("Gravação protegida na agenda unificada", () => {
+  it("bloqueia outro perfil ativo antes de acessar o conector Google", async () => {
+    const d = deps();
+    d.rpc.mockImplementation(async (nome) => ({ data: nome === "is_active_member", error: null }));
+    expect(await gravarAgendaUnificada({ id, dados }, d)).toMatchObject({
+      codigo: "ACESSO_NEGADO",
+    });
+    expect(d.fetcher).not.toHaveBeenCalled();
+    expect(d.rpc).not.toHaveBeenCalledWith("agenda_google_preparar", expect.anything());
+  });
   it("cria somente no calendário oficial com ID estável e opções aceitas pelo Worker", async () => {
     const d = deps();
     expect(await gravarAgendaUnificada({ id, dados }, d)).toMatchObject({
@@ -194,7 +203,7 @@ describe("Gravação protegida na agenda unificada", () => {
     const d = deps();
     d.rpc.mockImplementation(async (nome: string) => ({
       data:
-        nome === "is_active_member"
+        nome === "is_active_member" || nome === "hub_google_permitido"
           ? true
           : nome === "agenda_google_preparar"
             ? { compromisso: { id }, vinculo: { evento_id: gid, operacao_id: op, etag: null } }

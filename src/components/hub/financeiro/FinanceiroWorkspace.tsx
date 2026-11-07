@@ -1,3 +1,4 @@
+import { podeEditarRegistro } from "@/lib/acesso-privado";
 import { lazy, Suspense, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowDownLeft, ArrowUpRight, Download, Pencil, Plus, Wallet } from "lucide-react";
@@ -27,7 +28,13 @@ import { Empty, PageHeader, Panel, Stat } from "@/components/hub/kit";
 import { LancamentoEditor } from "./LancamentoEditor";
 import { FinanceiroAcoes, type AcaoFinanceira } from "./FinanceiroAcoes";
 const FinanceiroGraficos = lazy(() => import("./FinanceiroGraficos"));
-export function FinanceiroWorkspace({ processoId }: { processoId?: string }) {
+export function FinanceiroWorkspace({
+  processoId,
+  readOnly = false,
+}: {
+  processoId?: string;
+  readOnly?: boolean;
+}) {
   const perfil = useProfile();
   const q = useFinanceiro();
   const agora = useRelogioSP();
@@ -48,10 +55,10 @@ export function FinanceiroWorkspace({ processoId }: { processoId?: string }) {
   if (perfil.isPending) return <p role="status">Carregando permissões…</p>;
   if (perfil.isError)
     return <p role="alert">Não foi possível verificar suas permissões. Atualize a página.</p>;
-  if (!perfil.data?.isAdmin)
+  if (!perfil.data?.profile?.id)
     return (
       <p className="rounded-md bg-muted p-4 text-sm">
-        O financeiro está restrito à Administradora.
+        Entre no sistema com uma conta ativa para acessar o financeiro.
       </p>
     );
   const todos = (q.data ?? []).filter((l) => !processoId || l.processo_id === processoId);
@@ -178,7 +185,7 @@ export function FinanceiroWorkspace({ processoId }: { processoId?: string }) {
       ]);
   }
   const novo = (
-    <Button onClick={() => setEditor({})}>
+    <Button disabled={readOnly} onClick={() => setEditor({})}>
       <Plus className="h-4 w-4" />
       Novo lançamento
     </Button>
@@ -549,6 +556,9 @@ export function FinanceiroWorkspace({ processoId }: { processoId?: string }) {
                             <div className="flex flex-wrap gap-1">
                               <Button
                                 variant="outline"
+                                disabled={
+                                  !podeEditarRegistro(p.lancamento, perfil.data?.profile?.id)
+                                }
                                 onClick={() => setEditor({ lancamento: p.lancamento })}
                               >
                                 Editar
@@ -556,12 +566,18 @@ export function FinanceiroWorkspace({ processoId }: { processoId?: string }) {
                               {saldoAberto(p) > 0 && (
                                 <>
                                   <Button
+                                    disabled={
+                                      !podeEditarRegistro(p.lancamento, perfil.data?.profile?.id)
+                                    }
                                     onClick={() => setAcao({ tipo: "registrar", parcela: p })}
                                   >
                                     {p.lancamento.natureza === "receber" ? "Receber" : "Pagar"}
                                   </Button>
                                   <Button
                                     variant="danger"
+                                    disabled={
+                                      !podeEditarRegistro(p.lancamento, perfil.data?.profile?.id)
+                                    }
                                     onClick={() => setAcao({ tipo: "cancelar", parcela: p })}
                                   >
                                     Cancelar saldo
@@ -610,7 +626,11 @@ export function FinanceiroWorkspace({ processoId }: { processoId?: string }) {
                           </p>
                         )}
                       </div>
-                      <Button variant="outline" onClick={() => setEditor({ lancamento: l })}>
+                      <Button
+                        variant="outline"
+                        disabled={!podeEditarRegistro(l, perfil.data?.profile?.id)}
+                        onClick={() => setEditor({ lancamento: l })}
+                      >
                         <Pencil className="h-4 w-4" />
                         Editar lançamento
                       </Button>
@@ -656,6 +676,7 @@ export function FinanceiroWorkspace({ processoId }: { processoId?: string }) {
                     {!m.estornado_em && (
                       <Button
                         variant="danger"
+                        disabled={!podeEditarRegistro(p.lancamento, perfil.data?.profile?.id)}
                         onClick={() => setAcao({ tipo: "estornar", parcela: p, movimento: m })}
                       >
                         Estornar registro

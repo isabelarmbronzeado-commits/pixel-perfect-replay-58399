@@ -13,7 +13,11 @@ vi.mock("@/hooks/use-financeiro", () => ({
   }),
 }));
 vi.mock("@/hooks/use-profile", () => ({
-  useProfile: () => ({ data: { isAdmin: mock.admin }, isPending: false, isError: false }),
+  useProfile: () => ({
+    data: { isAdmin: mock.admin, profile: { id: "dono" } },
+    isPending: false,
+    isError: false,
+  }),
 }));
 vi.mock("@/hooks/use-prazos", () => ({
   useRelogioSP: () => ({ dia: "2026-11-03", hora: "12:00:00" }),
@@ -36,6 +40,7 @@ beforeEach(() => {
   mock.erro = false;
   mock.dados = ["Criminal", "Família"].map((area, i) => ({
     id: `g${i}`,
+    proprietario_id: "dono",
     descricao: `Honorários de ${area}`,
     origem: "honorarios",
     natureza: "receber",
@@ -66,6 +71,7 @@ beforeEach(() => {
       {
         id: `pa${i}`,
         lancamento_id: `g${i}`,
+        proprietario_id: "dono",
         numero: 1,
         valor_centavos: 100000,
         vencimento: "2026-11-05",
@@ -97,11 +103,16 @@ describe("Filtro financeiro por área", () => {
     fireEvent.click(screen.getByText("Novo lançamento"));
     expect(screen.getByText("Editor financeiro aberto")).toBeInTheDocument();
   });
-  it("não exibe valores a quem não for administradora", () => {
+  it("permite ao advogado consultar seus próprios valores sem papel admin", () => {
     mock.admin = false;
     render(<FinanceiroWorkspace />);
-    expect(screen.getByText("O financeiro está restrito à Administradora.")).toBeInTheDocument();
-    expect(screen.queryByText("Honorários de Criminal")).not.toBeInTheDocument();
+    expect(screen.getByText("Honorários de Criminal")).toBeInTheDocument();
+  });
+  it("desabilita mudanças nos lançamentos compartilhados para consulta", () => {
+    mock.dados = mock.dados.map((l) => ({ ...l, proprietario_id: "colega" }));
+    render(<FinanceiroWorkspace />);
+    expect(screen.getAllByRole("button", { name: "Editar" })[0]).toBeDisabled();
+    expect(screen.getAllByRole("button", { name: "Receber" })[0]).toBeDisabled();
   });
   it("não mostra saldo zero quando a atualização do banco está ausente", () => {
     mock.erro = true;

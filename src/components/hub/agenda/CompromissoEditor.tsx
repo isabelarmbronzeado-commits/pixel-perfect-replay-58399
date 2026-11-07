@@ -1,3 +1,5 @@
+import { podeEditarRegistro } from "@/lib/acesso-privado";
+import { useAcesso } from "@/hooks/use-acesso";
 import { useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -37,6 +39,7 @@ export function CompromissoEditor({
   etag?: string;
 }) {
   const qc = useQueryClient();
+  const acesso = useAcesso();
   const perfil = useProfile();
   const processos = useProcessos();
   const opcoes = useOpcoesProcesso();
@@ -77,7 +80,7 @@ export function CompromissoEditor({
     setV((old) => ({ ...old, [key]: value }));
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (salvar.isPending) return;
+    if (salvar.isPending || !acesso.data) return;
     const msg = validarCompromisso(v);
     setErro(msg);
     if (msg) return;
@@ -85,7 +88,9 @@ export function CompromissoEditor({
       v.status === "cancelado" &&
       compromisso?.status !== "cancelado" &&
       !window.confirm(
-        "Cancelar este compromisso também na Agenda Jurídica do Google? O histórico e as observações do hub serão preservados.",
+        acesso.data?.google
+          ? "Cancelar este compromisso também na Agenda Jurídica do Google? O histórico e as observações do hub serão preservados."
+          : "Cancelar este compromisso na sua agenda?",
       )
     )
       return;
@@ -97,8 +102,9 @@ export function CompromissoEditor({
         <DialogHeader>
           <DialogTitle>{compromisso ? "Editar compromisso" : "Novo compromisso"}</DialogTitle>
           <DialogDescription>
-            Horários de São Paulo. Salvar também grava o compromisso na Agenda Jurídica do Google. A
-            descrição será visível no Google; use a caixa Observações para anotações internas.
+            {acesso.data?.google
+              ? "Horários de São Paulo. Salvar também grava na sua Agenda Jurídica do Google. A descrição será visível no Google."
+              : "Horários de São Paulo. Compromissos salvos no hub, sem conexão Google. Eventos vinculados a processos compartilhados ficam visíveis aos participantes."}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
@@ -227,12 +233,14 @@ export function CompromissoEditor({
                 onChange={(e) => set("processo_id", e.target.value)}
               >
                 <option value="">Sem processo vinculado</option>
-                {processos.data?.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.numero || p.titulo}
-                    {p.arquivado ? " (arquivado)" : ""}
-                  </option>
-                ))}
+                {processos.data
+                  ?.filter((p) => podeEditarRegistro(p, perfil.data?.profile?.id))
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.numero || p.titulo}
+                      {p.arquivado ? " (arquivado)" : ""}
+                    </option>
+                  ))}
               </select>
             </Field>
             <Field label="Cliente (opcional)">
@@ -336,6 +344,7 @@ export function CompromissoEditor({
             <Button
               type="submit"
               disabled={
+                !acesso.data ||
                 salvar.isPending ||
                 !opcoes.data ||
                 opcoes.isError ||

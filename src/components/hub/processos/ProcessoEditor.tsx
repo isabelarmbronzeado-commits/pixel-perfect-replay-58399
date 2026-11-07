@@ -1,3 +1,4 @@
+import { bancoPrivado } from "@/lib/acesso-privado";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -40,16 +41,18 @@ export function ProcessoEditor({
     if (!processo) inicial.responsavel_id = perfil?.profile?.id ?? "";
     return inicial;
   });
+  const [compartilhados, setCompartilhados] = useState<string[]>(processo?.participantes ?? []);
   const [erro, setErro] = useState<string | null>(null);
   const opcoes = useOpcoesProcesso();
   const salvar = useMutation({
     mutationFn: async () => {
       const { clientes, ...campos } = v;
-      const { data, error } = await supabase.rpc("salvar_processo_hub", {
+      const { data, error } = await bancoPrivado(supabase).rpc("salvar_processo_compartilhado", {
         // SQL uses NULL to create a process; generated RPC types omit nullability.
         p_id: (processo?.id ?? null) as unknown as string,
         p_dados: campos,
         p_clientes: clientes,
+        p_participantes: compartilhados,
       });
       if (error) throw error;
       return data;
@@ -167,6 +170,37 @@ export function ProcessoEditor({
                     </label>
                   ))}
                 </div>
+              )}
+            </fieldset>
+            <fieldset className="rounded-md border border-border p-3 sm:col-span-2">
+              <legend className="px-1 text-sm font-medium">Compartilhar com</legend>
+              <p className="mb-2 text-xs text-muted-foreground">
+                Os participantes poderão consultar este processo e seus documentos, prazos,
+                financeiro e compromissos. A pasta geral do cliente permanece privada. Somente você
+                poderá editar e alterar o compartilhamento.
+              </p>
+              {opcoes.data?.pessoas
+                .filter((p) => p.ativo && p.id !== perfil?.profile?.id)
+                .map((p) => (
+                  <label key={p.id} className="my-2 flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={compartilhados.includes(p.id)}
+                      onChange={(e) =>
+                        setCompartilhados((v) =>
+                          e.target.checked ? [...v, p.id] : v.filter((id) => id !== p.id),
+                        )
+                      }
+                    />
+                    {p.nome_completo || "Perfil sem nome"}
+                  </label>
+                ))}
+              {opcoes.data?.pessoas.filter((p) => p.ativo && p.id !== perfil?.profile?.id)
+                .length === 0 && (
+                <p className="text-sm text-muted-foreground">
+                  Nenhum outro perfil ativo. Crie as contas pelo painel de autenticação após
+                  instalar as permissões.
+                </p>
               )}
             </fieldset>
             <Field label="Parte contrária">

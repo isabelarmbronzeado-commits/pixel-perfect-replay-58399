@@ -1,3 +1,5 @@
+import { useAcesso } from "@/hooks/use-acesso";
+import { podeEditarRegistro } from "@/lib/acesso-privado";
 import { useEffect, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -28,18 +30,23 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 type Vista = "mes" | "semana" | "dia" | "lista";
-type ItemAgenda = EventoGoogle & { interno?: Compromisso; pendente?: boolean };
+type ItemAgenda = EventoGoogle & { interno?: Compromisso; pendente?: boolean; manual?: boolean };
 export function GoogleAgendaPanel({
   processoId,
+  readOnly = false,
   compromissoInicial,
   eventoInicial,
   diaInicial,
 }: {
   processoId?: string;
+  readOnly?: boolean;
   compromissoInicial?: string | undefined;
   eventoInicial?: string | undefined;
   diaInicial?: string | undefined;
 }) {
+  const acesso = useAcesso();
+  const meu = (c: Compromisso) => podeEditarRegistro(c, acesso.data?.id);
+  const podeEditarItem = (e: ItemAgenda) => (e.interno ? meu(e.interno) : !!acesso.data?.google);
   const qc = useQueryClient();
   const locais = useAgenda();
   const vinculos = useVinculosGoogle();
@@ -60,7 +67,24 @@ export function GoogleAgendaPanel({
     const c = locais.data.find((c) => c.id === compromissoInicial);
     if (c) {
       setDia(c.inicio_data);
-      if (!vinculos.data.some((v) => v.compromisso_id === c.id)) setEditor({ c });
+      if (!vinculos.data.some((v) => v.compromisso_id === c.id) && meu(c)) setEditor({ c });
+      else if (!meu(c))
+        setDetalhe({
+          id: `local-${c.id}`,
+          titulo: c.titulo,
+          descricao: c.descricao ?? "",
+          local: c.local ?? "",
+          inicio_data: c.inicio_data,
+          inicio_hora: c.inicio_hora,
+          fim_data: c.fim_data,
+          fim_hora: c.fim_hora,
+          dia_inteiro: c.dia_inteiro,
+          status: "confirmed",
+          link: null,
+          reuniao: c.link,
+          interno: c,
+          manual: true,
+        });
     }
     inicial.current = compromissoInicial;
   }, [compromissoInicial, locais.data, vinculos.data]);
@@ -87,12 +111,13 @@ export function GoogleAgendaPanel({
   });
   const cancelar = useMutation({
     mutationFn: async (e: ItemAgenda) => {
+      if (!podeEditarItem(e)) throw new Error("Compartilhado somente para consulta.");
       const c = e.interno ?? compromissoDoGoogle(e);
       const r = await salvarAgendaUnificada({
         data: {
           id: c.id,
           dados: { ...formCompromisso(c), status: "cancelado" },
-          ...(!e.pendente ? { googleId: e.id } : {}),
+          ...(!e.pendente && !e.manual ? { googleId: e.id } : {}),
           ...(e.etag ? { etag: e.etag } : {}),
         },
       });
@@ -185,6 +210,8 @@ export function GoogleAgendaPanel({
   const antigos = dadosLocaisDisponiveis
     ? (locais.data ?? []).filter(
         (c) =>
+          acesso.data?.google &&
+          meu(c) &&
           (c.status !== "cancelado" ||
             vinculos.data?.some(
               (v) => v.compromisso_id === c.id && ["pendente", "erro"].includes(v.estado),
@@ -209,7 +236,8 @@ export function GoogleAgendaPanel({
     link: null,
     reuniao: c.link,
     interno: c,
-    pendente: true,
+    pendente: !!acesso.data?.google && meu(c),
+    manual: !acesso.data?.google || !meu(c),
   }));
   const eventos = [...recebidos, ...semEnvio]
     .sort(ordenarEventosGoogle)
@@ -287,11 +315,13 @@ export function GoogleAgendaPanel({
           {!e.dia_inteiro ? ` · ${e.fim_hora?.slice(0, 5)}` : ""}
         </p>
         <p className="text-xs text-muted-foreground">
-          {e.pendente
-            ? "Gravação ainda não confirmada no Google"
-            : e.status === "tentative"
-              ? "A confirmar no Google"
-              : "Confirmado no Google"}{" "}
+          {e.manual
+            ? "Evento do hub · dados do último salvamento/sincronização"
+            : e.pendente
+              ? "Gravação ainda não confirmada no Google"
+              : e.status === "tentative"
+                ? "A confirmar no Google"
+                : "Confirmado no Google"}{" "}
           · Horários de São Paulo
         </p>
         {e.local && (
@@ -333,10 +363,16 @@ export function GoogleAgendaPanel({
     <div className="space-y-4">
       <PageHeader
         title={processoId ? "Compromissos do processo" : "Agenda"}
-        subtitle="Agenda Jurídica · conectada ao Google Agenda"
+        subtitle={
+          acesso.data?.google
+            ? "Minha Agenda Jurídica · Google e processos compartilhados"
+            : "Minha agenda · compromissos pessoais e processos compartilhados"
+        }
         actions={
           <>
-            <Button onClick={() => setEditor({ c: null })}>Novo compromisso</Button>
+            <Button disabled={readOnly || !acesso.data} onClick={() => setEditor({ c: null })}>
+              Novo compromisso
+            </Button>
             <Button
               variant="outline"
               disabled={q.isFetching}
@@ -352,8 +388,9 @@ export function GoogleAgendaPanel({
         }
       />
       <p className="rounded-md border border-border bg-muted p-3 text-sm">
-        Os novos compromissos salvos aqui também são gravados na Agenda Jurídica do Google.
-        Alterações feitas no Google aparecem ao atualizar esta agenda.
+        {acesso.data?.google
+          ? "Seus novos compromissos também são gravados no Google. Eventos de outros perfis aparecem aqui somente quando ligados a um processo compartilhado com você."
+          : "Seus compromissos são cadastrados manualmente no hub. Somente eventos vinculados a processos compartilhados ficam visíveis aos participantes."}
       </p>
       {(locais.isError || vinculos.isError) && (
         <div role="alert" className="rounded-md border border-destructive/30 p-3 text-sm">
@@ -400,7 +437,10 @@ export function GoogleAgendaPanel({
           </ul>
         </details>
       )}
-      <Panel title="Calendário do escritório">
+      {acesso.isError && (
+        <p role="alert">Não foi possível conferir seu acesso. Atualize a página.</p>
+      )}
+      <Panel title="Meu calendário">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div
             className="flex flex-wrap gap-1"
@@ -460,7 +500,7 @@ export function GoogleAgendaPanel({
         <h2 className="mb-3 text-xl font-semibold capitalize text-primary">{titulo}</h2>
         {q.isPending || q.isFetching ? (
           <p role="status" className="py-6 text-sm">
-            Consultando os eventos reais da Agenda Jurídica…
+            Carregando sua agenda…
           </p>
         ) : erro ? (
           <div
@@ -606,7 +646,7 @@ export function GoogleAgendaPanel({
                 text={
                   busca
                     ? "A consulta foi concluída. Altere a busca ou o período."
-                    : "A consulta ao Google foi concluída e não retornou eventos neste período."
+                    : "Nenhum evento visível neste período."
                 }
               />
             )}
@@ -621,7 +661,12 @@ export function GoogleAgendaPanel({
               <DialogDescription>Compromisso do escritório · Agenda Jurídica</DialogDescription>
             </DialogHeader>
             {detalhes(detalhe)}
-            {!detalhe.pendente && (
+            {!podeEditarItem(detalhe) && (
+              <p className="rounded bg-muted p-3 text-sm">
+                Compartilhado para consulta. Alterações são feitas pelo proprietário.
+              </p>
+            )}
+            {!detalhe.pendente && !detalhe.manual && acesso.data?.google && (
               <ObservacoesEventoGoogle
                 key={detalhe.id}
                 eventoId={detalhe.id}
@@ -633,36 +678,49 @@ export function GoogleAgendaPanel({
               <Button
                 variant="outline"
                 disabled={
-                  obsAlterada || obsSalvando || cancelar.isPending || !dadosLocaisDisponiveis
+                  !podeEditarItem(detalhe) ||
+                  obsAlterada ||
+                  obsSalvando ||
+                  cancelar.isPending ||
+                  !dadosLocaisDisponiveis
                 }
                 onClick={() => {
                   const e = detalhe;
                   setDetalhe(null);
                   setEditor({
                     c: e.interno ?? compromissoDoGoogle(e),
-                    ...(!e.pendente ? { googleId: e.id } : {}),
+                    ...(!e.pendente && !e.manual ? { googleId: e.id } : {}),
                     ...(e.etag ? { etag: e.etag } : {}),
                   });
                 }}
               >
                 Editar compromisso
               </Button>
-              {detalhe.pendente && detalhe.interno && (
-                <Button
-                  disabled={publicar.isPending || obsSalvando}
-                  onClick={() => publicar.mutate(detalhe.interno!.id)}
-                >
-                  Enviar ao Google
-                </Button>
-              )}
+              {detalhe.pendente &&
+                detalhe.interno &&
+                podeEditarItem(detalhe) &&
+                acesso.data?.google && (
+                  <Button
+                    disabled={publicar.isPending || obsSalvando}
+                    onClick={() => publicar.mutate(detalhe.interno!.id)}
+                  >
+                    Enviar ao Google
+                  </Button>
+                )}
               <Button
                 variant="danger"
                 disabled={
-                  obsAlterada || obsSalvando || cancelar.isPending || !dadosLocaisDisponiveis
+                  !podeEditarItem(detalhe) ||
+                  obsAlterada ||
+                  obsSalvando ||
+                  cancelar.isPending ||
+                  !dadosLocaisDisponiveis
                 }
                 onClick={() =>
                   window.confirm(
-                    "Cancelar este compromisso também no Google Agenda? Em eventos recorrentes, somente esta ocorrência será cancelada.",
+                    detalhe.manual
+                      ? "Cancelar este compromisso na sua agenda?"
+                      : "Cancelar este compromisso também no Google Agenda? Em eventos recorrentes, somente esta ocorrência será cancelada.",
                   ) && cancelar.mutate(detalhe)
                 }
               >

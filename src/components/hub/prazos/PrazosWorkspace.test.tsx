@@ -1,3 +1,6 @@
+vi.mock("@/hooks/use-acesso", () => ({
+  useAcesso: () => ({ data: { id: "dono", google: true }, isError: false, isPending: false }),
+}));
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,7 +24,10 @@ vi.mock("@/hooks/use-prazos", () => ({
   useStatusPrazo: () => ({ mutate: mock.mutate, isPending: false }),
 }));
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { from: () => ({ select: async () => ({ data: [], error: null }) }) },
+  supabase: {
+    rpc: async () => ({ data: [], error: null }),
+    from: () => ({ select: async () => ({ data: [], error: null }) }),
+  },
 }));
 vi.mock("./PrazoEditor", () => ({ PrazoEditor: () => <div>Editor aberto</div> }));
 afterEach(cleanup);
@@ -31,6 +37,7 @@ beforeEach(() => {
   mock.dados = [
     {
       id: "aberto",
+      proprietario_id: "dono",
       titulo: "Preparar atendimento",
       tipo: "tarefa",
       status: "pendente",
@@ -89,7 +96,10 @@ describe("Controle de prazos", () => {
     expect(screen.getByText(/02\/11\/2026.*Vencido/)).toBeInTheDocument();
     expect(screen.queryByText("Revisão já realizada")).not.toBeInTheDocument();
     fireEvent.click(screen.getByText("Concluir"));
-    expect(mock.mutate).toHaveBeenCalledWith({ id: "aberto", status: "concluido" });
+    expect(mock.mutate).toHaveBeenCalledWith({
+      id: "aberto",
+      status: "concluido",
+    });
     fireEvent.change(screen.getByLabelText("Filtrar status"), { target: { value: "concluido" } });
     expect(screen.getByText("Revisão já realizada")).toBeInTheDocument();
     expect(screen.queryByText("Preparar atendimento")).not.toBeInTheDocument();

@@ -1,6 +1,7 @@
 import type { Tables } from "@/integrations/supabase/types";
 
 export type Prazo = Tables<"prazos"> & {
+  proprietario_id?: string;
   processos: {
     id: string;
     titulo: string;

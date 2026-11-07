@@ -1,3 +1,6 @@
+vi.mock("@/hooks/use-acesso", () => ({
+  useAcesso: () => ({ data: { id: "dono", google: true }, isError: false, isPending: false }),
+}));
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
@@ -55,6 +58,7 @@ beforeEach(() => {
   mock.dados = [
     {
       id: "um",
+      proprietario_id: "dono",
       titulo: "Audiência de instrução",
       tipo: "audiencia",
       inicio_data: "2026-11-03",
