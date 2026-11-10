@@ -2,6 +2,7 @@
 Spec: user-provided brief (pt-BR, BRL, DD/MM/AAAA, America/Sao_Paulo).
 - [x] 1. Estrutura visual e navegação (tela principal + módulos)
 - [x] 2. Login, perfil da administradora e banco (convites de outros advogados: depois)
+  - [x] Cadastro de membros pela administradora em Configurações (nome, OAB, telefone).
 - [ ] 3. Clientes e processos
 - [ ] 4. Prazos e tarefas
 - [ ] 5. Financeiro
