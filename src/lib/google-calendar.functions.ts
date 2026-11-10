@@ -12,7 +12,6 @@ export const consultarAgendaGoogle = createServerFn({ method: "POST" })
       verificarMembro: async () => {
         const { data: ativo, error } = await bancoPrivado(context.supabase).rpc(
           "hub_google_permitido",
-          {},
         );
         return !error && ativo === true;
       },

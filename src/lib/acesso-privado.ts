@@ -44,8 +44,8 @@ export async function completarIdentificacao<
 >(b: SupabaseClient<Database>, linhas: T[]): Promise<T[]> {
   const c = bancoPrivado(b);
   const [{ data: nomes, error: en }, { data: equipe, error: ee }] = await Promise.all([
-    c.rpc("hub_clientes_compartilhados", {}),
-    c.rpc("hub_equipe", {}),
+    c.rpc("hub_clientes_compartilhados"),
+    c.rpc("hub_equipe"),
   ]);
   if (en || ee) throw en ?? ee;
   return linhas.map((r) => ({

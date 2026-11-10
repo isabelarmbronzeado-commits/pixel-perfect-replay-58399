@@ -9,7 +9,7 @@ export function useAcesso() {
       const { data, error } = await supabase.auth.getUser();
       if (error || !data.user) throw new Error("Entre novamente no sistema.");
       const b = bancoPrivado(supabase);
-      const { data: google, error: eg } = await b.rpc("hub_google_permitido", {});
+      const { data: google, error: eg } = await b.rpc("hub_google_permitido");
       if (eg)
         throw new Error(
           "Instale 0014_perfis_privados_compartilhamento.sql para configurar os acessos.",

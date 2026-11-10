@@ -36,8 +36,8 @@ export function useProcessos() {
         if (data.length < 500) break;
       }
       const [{ data: nomes, error: en }, { data: equipe, error: ee }] = await Promise.all([
-        b.rpc("hub_clientes_compartilhados", {}),
-        b.rpc("hub_equipe", {}),
+        b.rpc("hub_clientes_compartilhados"),
+        b.rpc("hub_equipe"),
       ]);
       if (en || ee) throw en ?? ee;
       return registros.map((p) => ({
@@ -81,7 +81,7 @@ export function useOpcoesProcesso() {
         clientes.push(...data);
         if (data.length < 500) break;
       }
-      const { data: pessoas, error } = await bancoPrivado(supabase).rpc("hub_equipe", {});
+      const { data: pessoas, error } = await bancoPrivado(supabase).rpc("hub_equipe");
       if (error) throw error;
       return { clientes, pessoas: (pessoas ?? []).map((p) => ({ ...p, email: "" })) };
     },

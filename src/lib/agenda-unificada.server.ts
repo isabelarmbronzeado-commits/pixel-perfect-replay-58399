@@ -53,7 +53,7 @@ export async function gravarAgendaUnificada(
     return falha("ACESSO_NEGADO", "Sua conta precisa estar ativa no escritório.");
   const { data: google, error: eg } = await bancoPrivado(
     d.banco as unknown as SupabaseClient<Database>,
-  ).rpc("hub_google_permitido", {});
+  ).rpc("hub_google_permitido");
   if (eg || !google) return falha("ACESSO_NEGADO", "A conexão Google é exclusiva da proprietária.");
   const validado = salvarUnificadoSchema.safeParse(input);
   if (!validado.success)
@@ -72,8 +72,8 @@ export async function gravarAgendaUnificada(
   const { data: preparado, error } = await d.banco.rpc("agenda_google_preparar", {
     p_id: v.id,
     p_dados: linhaCompromisso(v.dados),
-    p_google_id: v.googleId ?? null,
-    p_etag: v.etag ?? null,
+    ...(v.googleId ? { p_google_id: v.googleId } : {}),
+    ...(v.etag ? { p_etag: v.etag } : {}),
   });
   if (error)
     return falha(
@@ -101,8 +101,8 @@ export async function gravarAgendaUnificada(
       p_id: id,
       p_operacao: op,
       p_estado: estado,
-      p_etag: etag,
-      p_evento: evento,
+      ...(etag ? { p_etag: etag } : {}),
+      ...(evento ? { p_evento: evento } : {}),
     });
     return !r.error && r.data === true;
   }
@@ -289,7 +289,7 @@ export async function publicarCompromisso(id: string, d: Deps): Promise<Resultad
   if (error || ativo !== true) return falha("ACESSO_NEGADO", "Sua conta precisa estar ativa.");
   const { data: google, error: eg } = await bancoPrivado(
     d.banco as unknown as SupabaseClient<Database>,
-  ).rpc("hub_google_permitido", {});
+  ).rpc("hub_google_permitido");
   if (eg || !google) return falha("ACESSO_NEGADO", "A conexão Google é exclusiva da proprietária.");
   const { data: anterior, error: ev } = await d.banco
     .from("agenda_google_vinculos")

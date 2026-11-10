@@ -85,7 +85,7 @@ export function PrazosWorkspace({
   const autores = useQuery({
     queryKey: ["autores-historico"],
     queryFn: async () => {
-      const { data, error } = await bancoPrivado(supabase).rpc("hub_equipe", {});
+      const { data, error } = await bancoPrivado(supabase).rpc("hub_equipe");
       if (error) throw error;
       return data;
     },

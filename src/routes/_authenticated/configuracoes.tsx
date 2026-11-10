@@ -34,7 +34,7 @@ function Configuracoes() {
   const equipe = useQuery({
     queryKey: ["equipe"],
     queryFn: async () => {
-      const { data, error } = await bancoPrivado(supabase).rpc("hub_equipe", {});
+      const { data, error } = await bancoPrivado(supabase).rpc("hub_equipe");
       if (error) throw error;
       return data;
     },
