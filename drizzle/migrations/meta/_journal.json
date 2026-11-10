@@ -43,6 +43,13 @@
       "when": 1793703443879,
       "tag": "0005_processo_documentos",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794338960588,
+      "tag": "0006_admin_cadastro_membros",
+      "breakpoints": true
     }
   ]
 }

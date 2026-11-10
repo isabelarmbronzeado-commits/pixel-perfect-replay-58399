@@ -972,6 +972,29 @@ export type Database = {
         }
         Returns: boolean
       }
+      hub_admin_completar_perfil: {
+        Args: {
+          p_nome: string
+          p_oab_numero: string
+          p_oab_uf: string
+          p_telefone: string
+          p_usuario: string
+        }
+        Returns: undefined
+      }
+      hub_admin_membros: {
+        Args: never
+        Returns: {
+          ativo: boolean
+          email: string
+          id: string
+          nome_completo: string
+          oab_numero: string
+          oab_uf: string
+          papel: Database["public"]["Enums"]["app_role"]
+          telefone: string
+        }[]
+      }
       hub_clientes_compartilhados: {
         Args: never
         Returns: {
