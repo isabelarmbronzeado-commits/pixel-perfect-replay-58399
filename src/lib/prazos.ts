@@ -1,6 +1,6 @@
 import type { Tables } from "@/integrations/supabase/types";
 
-export type Prazo = Tables<"prazos"> & {
+export type Prazo = Omit<Tables<"prazos">, "proprietario_id"> & {
   proprietario_id?: string;
   processos: {
     id: string;

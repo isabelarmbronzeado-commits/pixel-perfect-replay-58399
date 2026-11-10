@@ -14,7 +14,6 @@ export const salvarAgendaUnificada = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: google, error: eg } = await bancoPrivado(context.supabase).rpc(
       "hub_google_permitido",
-      {},
     );
     if (eg)
       return {

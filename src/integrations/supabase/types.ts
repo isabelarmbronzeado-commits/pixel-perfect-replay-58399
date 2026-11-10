@@ -14,6 +14,85 @@ export type Database = {
   }
   public: {
     Tables: {
+      agenda_google_vinculos: {
+        Row: {
+          compromisso_id: string
+          estado: string
+          etag: string | null
+          evento_id: string
+          operacao_id: string | null
+          reservado_ate: string | null
+          updated_at: string
+        }
+        Insert: {
+          compromisso_id: string
+          estado?: string
+          etag?: string | null
+          evento_id: string
+          operacao_id?: string | null
+          reservado_ate?: string | null
+          updated_at?: string
+        }
+        Update: {
+          compromisso_id?: string
+          estado?: string
+          etag?: string | null
+          evento_id?: string
+          operacao_id?: string | null
+          reservado_ate?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_google_vinculos_compromisso_id_fkey"
+            columns: ["compromisso_id"]
+            isOneToOne: true
+            referencedRelation: "compromissos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cliente_documentos: {
+        Row: {
+          cliente_id: string
+          created_at: string
+          enviado_por: string | null
+          id: string
+          nome: string
+          storage_path: string
+          tamanho: number
+          tipo_mime: string | null
+        }
+        Insert: {
+          cliente_id: string
+          created_at?: string
+          enviado_por?: string | null
+          id: string
+          nome: string
+          storage_path: string
+          tamanho: number
+          tipo_mime?: string | null
+        }
+        Update: {
+          cliente_id?: string
+          created_at?: string
+          enviado_por?: string | null
+          id?: string
+          nome?: string
+          storage_path?: string
+          tamanho?: number
+          tipo_mime?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cliente_documentos_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       clientes: {
         Row: {
           created_at: string
@@ -24,6 +103,7 @@ export type Database = {
           id: string
           nome: string
           observacoes: string | null
+          proprietario_id: string
           telefone: string | null
           tipo: Database["public"]["Enums"]["tipo_pessoa"]
           updated_at: string
@@ -37,6 +117,7 @@ export type Database = {
           id?: string
           nome: string
           observacoes?: string | null
+          proprietario_id?: string
           telefone?: string | null
           tipo?: Database["public"]["Enums"]["tipo_pessoa"]
           updated_at?: string
@@ -50,11 +131,20 @@ export type Database = {
           id?: string
           nome?: string
           observacoes?: string | null
+          proprietario_id?: string
           telefone?: string | null
           tipo?: Database["public"]["Enums"]["tipo_pessoa"]
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "clientes_proprietario_id_fkey"
+            columns: ["proprietario_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       compromissos: {
         Row: {
@@ -73,6 +163,7 @@ export type Database = {
           local: string | null
           prazo_id: string | null
           processo_id: string | null
+          proprietario_id: string
           responsavel_id: string | null
           status: string
           tipo: string
@@ -96,6 +187,7 @@ export type Database = {
           local?: string | null
           prazo_id?: string | null
           processo_id?: string | null
+          proprietario_id?: string
           responsavel_id?: string | null
           status?: string
           tipo?: string
@@ -119,6 +211,7 @@ export type Database = {
           local?: string | null
           prazo_id?: string | null
           processo_id?: string | null
+          proprietario_id?: string
           responsavel_id?: string | null
           status?: string
           tipo?: string
@@ -149,10 +242,55 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "compromissos_proprietario_id_fkey"
+            columns: ["proprietario_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "compromissos_responsavel_id_fkey"
             columns: ["responsavel_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fin_edicoes: {
+        Row: {
+          antes: Json
+          autor: string
+          criado_em: string
+          depois: Json
+          lancamento_id: string
+          operacao_id: string
+          pedido: Json
+        }
+        Insert: {
+          antes: Json
+          autor: string
+          criado_em?: string
+          depois: Json
+          lancamento_id: string
+          operacao_id: string
+          pedido: Json
+        }
+        Update: {
+          antes?: Json
+          autor?: string
+          criado_em?: string
+          depois?: Json
+          lancamento_id?: string
+          operacao_id?: string
+          pedido?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fin_edicoes_lancamento_id_fkey"
+            columns: ["lancamento_id"]
+            isOneToOne: false
+            referencedRelation: "fin_lancamentos"
             referencedColumns: ["id"]
           },
         ]
@@ -170,6 +308,7 @@ export type Database = {
           observacoes: string | null
           origem: string
           processo_id: string | null
+          proprietario_id: string
           requisicao: Json
           responsavel_id: string | null
           tipo_honorario: string | null
@@ -189,6 +328,7 @@ export type Database = {
           observacoes?: string | null
           origem: string
           processo_id?: string | null
+          proprietario_id?: string
           requisicao: Json
           responsavel_id?: string | null
           tipo_honorario?: string | null
@@ -208,6 +348,7 @@ export type Database = {
           observacoes?: string | null
           origem?: string
           processo_id?: string | null
+          proprietario_id?: string
           requisicao?: Json
           responsavel_id?: string | null
           tipo_honorario?: string | null
@@ -228,6 +369,13 @@ export type Database = {
             columns: ["processo_id"]
             isOneToOne: false
             referencedRelation: "processos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fin_lancamentos_proprietario_id_fkey"
+            columns: ["proprietario_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
           {
@@ -333,6 +481,59 @@ export type Database = {
           },
         ]
       }
+      google_evento_observacoes: {
+        Row: {
+          calendario_id: string
+          created_at: string
+          created_by: string | null
+          evento_id: string
+          observacoes: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          calendario_id?: string
+          created_at?: string
+          created_by?: string | null
+          evento_id: string
+          observacoes?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          calendario_id?: string
+          created_at?: string
+          created_by?: string | null
+          evento_id?: string
+          observacoes?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      hub_config_privada: {
+        Row: {
+          google_proprietario: string
+          id: boolean
+        }
+        Insert: {
+          google_proprietario: string
+          id?: boolean
+        }
+        Update: {
+          google_proprietario?: string
+          id?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hub_config_privada_google_proprietario_fkey"
+            columns: ["google_proprietario"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       prazos: {
         Row: {
           concluido_em: string | null
@@ -346,6 +547,7 @@ export type Database = {
           lembrete_dias: number
           prioridade: string
           processo_id: string | null
+          proprietario_id: string
           responsavel_id: string | null
           status: string
           tipo: string
@@ -365,6 +567,7 @@ export type Database = {
           lembrete_dias?: number
           prioridade?: string
           processo_id?: string | null
+          proprietario_id?: string
           responsavel_id?: string | null
           status?: string
           tipo?: string
@@ -384,6 +587,7 @@ export type Database = {
           lembrete_dias?: number
           prioridade?: string
           processo_id?: string | null
+          proprietario_id?: string
           responsavel_id?: string | null
           status?: string
           tipo?: string
@@ -397,6 +601,13 @@ export type Database = {
             columns: ["processo_id"]
             isOneToOne: false
             referencedRelation: "processos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prazos_proprietario_id_fkey"
+            columns: ["proprietario_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
           {
@@ -514,6 +725,36 @@ export type Database = {
           },
         ]
       }
+      processo_participantes: {
+        Row: {
+          processo_id: string
+          usuario_id: string
+        }
+        Insert: {
+          processo_id: string
+          usuario_id: string
+        }
+        Update: {
+          processo_id?: string
+          usuario_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "processo_participantes_processo_id_fkey"
+            columns: ["processo_id"]
+            isOneToOne: false
+            referencedRelation: "processos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "processo_participantes_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       processos: {
         Row: {
           area: string | null
@@ -525,6 +766,7 @@ export type Database = {
           numero: string | null
           observacoes: string | null
           parte_contraria: string | null
+          proprietario_id: string
           responsavel_id: string | null
           status: Database["public"]["Enums"]["status_processo"]
           titulo: string
@@ -543,6 +785,7 @@ export type Database = {
           numero?: string | null
           observacoes?: string | null
           parte_contraria?: string | null
+          proprietario_id?: string
           responsavel_id?: string | null
           status?: Database["public"]["Enums"]["status_processo"]
           titulo: string
@@ -561,6 +804,7 @@ export type Database = {
           numero?: string | null
           observacoes?: string | null
           parte_contraria?: string | null
+          proprietario_id?: string
           responsavel_id?: string | null
           status?: Database["public"]["Enums"]["status_processo"]
           titulo?: string
@@ -570,6 +814,13 @@ export type Database = {
           vara?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "processos_proprietario_id_fkey"
+            columns: ["proprietario_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "processos_responsavel_id_fkey"
             columns: ["responsavel_id"]
@@ -645,8 +896,41 @@ export type Database = {
     }
     Functions: {
       agenda_criar_do_prazo: { Args: { p_prazo: string }; Returns: string }
+      agenda_google_finalizar: {
+        Args: {
+          p_estado: string
+          p_etag?: string
+          p_evento?: Json
+          p_id: string
+          p_operacao: string
+        }
+        Returns: boolean
+      }
+      agenda_google_preparar: {
+        Args: {
+          p_dados: Json
+          p_etag?: string
+          p_google_id?: string
+          p_id: string
+        }
+        Returns: Json
+      }
+      cliente_documento_caminho_valido: {
+        Args: { caminho: string }
+        Returns: boolean
+      }
       fin_alterar_vencimento: {
         Args: { p_data: string; p_id: string }
+        Returns: undefined
+      }
+      fin_atualizar_lancamento: {
+        Args: {
+          p_dados: Json
+          p_id: string
+          p_operacao: string
+          p_parcelas: Json
+          p_versao: string
+        }
         Returns: undefined
       }
       fin_cancelar_saldo: {
@@ -688,7 +972,67 @@ export type Database = {
         }
         Returns: boolean
       }
+      hub_admin_completar_perfil: {
+        Args: {
+          p_nome: string
+          p_oab_numero: string
+          p_oab_uf: string
+          p_telefone: string
+          p_usuario: string
+        }
+        Returns: undefined
+      }
+      hub_admin_membros: {
+        Args: never
+        Returns: {
+          ativo: boolean
+          email: string
+          id: string
+          nome_completo: string
+          oab_numero: string
+          oab_uf: string
+          papel: Database["public"]["Enums"]["app_role"]
+          telefone: string
+        }[]
+      }
+      hub_clientes_compartilhados: {
+        Args: never
+        Returns: {
+          id: string
+          nome: string
+        }[]
+      }
+      hub_dono: { Args: { registro: string; tabela: string }; Returns: boolean }
+      hub_equipe: {
+        Args: never
+        Returns: {
+          ativo: boolean
+          id: string
+          nome_completo: string
+        }[]
+      }
+      hub_exigir_dono: {
+        Args: { registro: string; tabela: string }
+        Returns: undefined
+      }
+      hub_exigir_google: { Args: never; Returns: undefined }
+      hub_google_permitido: { Args: never; Returns: boolean }
+      hub_pode_arquivo: {
+        Args: { bucket: string; caminho: string; escrita: boolean }
+        Returns: boolean
+      }
+      hub_pode_financeiro: { Args: { registro: string }; Returns: boolean }
+      hub_pode_processo: { Args: { registro: string }; Returns: boolean }
       is_active_member: { Args: { _user_id: string }; Returns: boolean }
+      salvar_processo_compartilhado: {
+        Args: {
+          p_clientes: string[]
+          p_dados: Json
+          p_id: string
+          p_participantes: string[]
+        }
+        Returns: string
+      }
       salvar_processo_hub: {
         Args: { p_clientes: string[]; p_dados: Json; p_id: string }
         Returns: string

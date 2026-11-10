@@ -1,6 +1,6 @@
 import type { Enums, Tables } from "@/integrations/supabase/types";
 
-export type Processo = Tables<"processos"> & {
+export type Processo = Omit<Tables<"processos">, "proprietario_id"> & {
   proprietario_id?: string;
   participantes?: string[];
   profiles: { nome_completo: string; email: string } | null;

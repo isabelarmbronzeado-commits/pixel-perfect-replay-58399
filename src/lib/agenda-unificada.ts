@@ -25,7 +25,12 @@ export type BancoAgenda = Database & {
     };
     Functions: Database["public"]["Functions"] & {
       agenda_google_preparar: {
-        Args: { p_id: string; p_dados: Json; p_google_id: string | null; p_etag: string | null };
+        Args: {
+          p_id: string;
+          p_dados: Json;
+          p_google_id?: string | null;
+          p_etag?: string | null;
+        };
         Returns: Json;
       };
       agenda_google_finalizar: {
@@ -33,8 +38,8 @@ export type BancoAgenda = Database & {
           p_id: string;
           p_operacao: string;
           p_estado: string;
-          p_etag: string | null;
-          p_evento: Json | null;
+          p_etag?: string | null;
+          p_evento?: Json | null;
         };
         Returns: boolean;
       };
