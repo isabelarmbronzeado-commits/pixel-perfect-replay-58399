@@ -42,6 +42,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   async function signOut() {
     await qc.cancelQueries();
     qc.clear();
+    try {
+      const { cancelarAgendaPushNesteDispositivo } = await import("@/lib/agenda-push.browser");
+      await cancelarAgendaPushNesteDispositivo();
+    } catch {
+      // Mesmo se o dispositivo estiver sem rede, a pessoa pode encerrar a sessão.
+    }
     await supabase.auth.signOut();
     navigate({ to: "/auth", replace: true });
   }
