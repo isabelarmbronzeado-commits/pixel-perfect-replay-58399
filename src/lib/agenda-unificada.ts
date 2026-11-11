@@ -29,7 +29,12 @@ export type BancoAgenda = Omit<Database, "public"> & {
         Relationships: [];
       };
     };
-    Functions: Database["public"]["Functions"] & {
+    Functions: Omit<
+      Database["public"]["Functions"],
+      | "agenda_google_preparar"
+      | "agenda_google_preparar_com_participantes"
+      | "agenda_google_finalizar"
+    > & {
       agenda_google_preparar: {
         Args: { p_id: string; p_dados: Json; p_google_id: string | null; p_etag: string | null };
         Returns: Json;

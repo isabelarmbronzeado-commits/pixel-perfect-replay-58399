@@ -53,7 +53,7 @@ export async function gravarAgendaUnificada(
     return falha("ACESSO_NEGADO", "Sua conta precisa estar ativa no escritório.");
   const { data: google, error: eg } = await bancoPrivado(
     d.banco as unknown as SupabaseClient<Database>,
-  ).rpc("hub_google_permitido", {});
+  ).rpc("hub_google_permitido");
   if (eg || !google) return falha("ACESSO_NEGADO", "A conexão Google é exclusiva da proprietária.");
   const validado = salvarUnificadoSchema.safeParse(input);
   if (!validado.success)
@@ -301,7 +301,7 @@ export async function publicarCompromisso(id: string, d: Deps): Promise<Resultad
   if (error || ativo !== true) return falha("ACESSO_NEGADO", "Sua conta precisa estar ativa.");
   const { data: google, error: eg } = await bancoPrivado(
     d.banco as unknown as SupabaseClient<Database>,
-  ).rpc("hub_google_permitido", {});
+  ).rpc("hub_google_permitido");
   if (eg || !google) return falha("ACESSO_NEGADO", "A conexão Google é exclusiva da proprietária.");
   const { data: anterior, error: ev } = await d.banco
     .from("agenda_google_vinculos")
