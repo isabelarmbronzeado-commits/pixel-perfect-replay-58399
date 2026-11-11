@@ -31,6 +31,7 @@ export function exemploPdf(longo = false): DadosPdf {
   const resultado = calcularOrcamento(entrada);
   return {
     tipo: "contratual",
+    destino: "interno",
     emitidoEm: new Date("2026-11-03T18:00:00Z"),
     identificacao: {
       cliente: "Cliente fictício - exemplo de validação",
@@ -92,6 +93,27 @@ describe("PDF do orçamento", () => {
     );
     expect(textos.join(" ")).toContain("Base econômica: R$ 10.000,00");
     expect(textos.join(" ")).toContain("Percentual contratual pretendido (20%)");
+    textos.length = 0;
+    const cliente = await montarOrcamentoPdf(
+      {
+        ...modelo,
+        destino: "cliente",
+        entrada: comPercentual,
+        resultado: calcularOrcamento(comPercentual),
+      },
+      comCaptura,
+    );
+    expect(textos.join(" ")).toContain("Honorários estimados");
+    expect(textos.join(" ")).toContain("Tabela de Honorários da OAB/PB");
+    expect(textos.join(" ")).toMatch(
+      /percentual adotado neste orçamento, de 20% sobre R\$ 10\.000,00/,
+    );
+    expect(textos.join(" ")).toContain("Condições do orçamento");
+    expect(textos.join(" ")).not.toMatch(
+      /Base econômica|Percentual contratual|Piso de referência|Memória de cálculo|IPCA/,
+    );
+    expect(textos.filter((texto) => /2\.000,00/.test(texto))).toHaveLength(1);
+    expect((await m.PDFDocument.load(cliente)).getPageCount()).toBe(1);
 
     const servico = SERVICOS_OAB.find((s) => !s.especial && s.percentualMinimo === 20)!;
     const entrada = { ...modelo.entrada, servicoId: servico.id, base: "10.000,00" };
@@ -103,6 +125,35 @@ describe("PDF do orçamento", () => {
     expect(textos.join(" ")).toContain("Percentual mínimo aplicado à base");
     expect(textos.join(" ")).toContain("Base econômica: R$ 10.000,00");
     expect(textos.join(" ")).not.toMatch(/Percentual contratual pretendido/i);
+
+    const interdito = SERVICOS_OAB.find((s) => s.servico === "Interdito proibitório")!;
+    const valorTabela = {
+      ...modelo.entrada,
+      servicoId: interdito.id,
+      base: "50000",
+      ano: "2026" as const,
+      valorHora: "580,20",
+    };
+    for (const [ajustes, explicacao] of [
+      [{ percentual: "15" }, /percentual mínimo de 15% aplicado sobre R\$ 50\.000,00/],
+      [{ base: "20000" }, /mínimo fixo da tabela, atualizado pelo IPCA para 2026/],
+      [{ horas: "20" }, /calculado com base no trabalho estimado/],
+    ] as const) {
+      textos.length = 0;
+      const entradaCliente = { ...valorTabela, ...ajustes };
+      await montarOrcamentoPdf(
+        {
+          ...modelo,
+          destino: "cliente",
+          servico: interdito,
+          entrada: entradaCliente,
+          resultado: calcularOrcamento(entradaCliente),
+        },
+        comCaptura,
+      );
+      expect(textos.join(" ")).toMatch(explicacao);
+      expect(textos.join(" ")).toContain("Tabela de Honorários da OAB/PB");
+    }
   });
   it("pagina descrições longas, fontes e alertas sem truncar o documento", async () => {
     const m = motor();

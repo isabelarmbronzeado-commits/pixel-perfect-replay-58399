@@ -21,7 +21,7 @@ describe("Calculadora no hub", () => {
   it("exporta o resultado calculado com os dados opcionais e impede exportar valor desatualizado", async () => {
     render(<OrcamentosWorkspace />);
     expect(
-      screen.queryByRole("button", { name: "Gerar PDF do orçamento" }),
+      screen.queryByRole("button", { name: "Gerar PDF para o cliente" }),
     ).not.toBeInTheDocument();
     escolher(SERVICOS_OAB.find((s) => s.servico === "Com orientação verbal")!.id);
     fireEvent.click(screen.getByRole("button", { name: "Calcular orçamento" }));
@@ -29,22 +29,30 @@ describe("Calculadora no hub", () => {
     fireEvent.change(screen.getByLabelText("Cliente / interessado"), {
       target: { value: "Cliente fictício" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Gerar PDF do orçamento" }));
+    fireEvent.click(screen.getByRole("button", { name: "Gerar PDF para o cliente" }));
     await waitFor(() =>
       expect(pdf.baixar).toHaveBeenCalledWith(
         expect.objectContaining({
           tipo: "contratual",
+          destino: "cliente",
           identificacao: { cliente: "Cliente fictício", profissional: "", oab: "" },
           entrada: expect.objectContaining({ base: "", percentual: "" }),
           resultado: expect.objectContaining({ sugerido: expect.any(Number) }),
         }),
       ),
     );
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Gerar memória de cálculo" })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Gerar memória de cálculo" }));
+    await waitFor(() =>
+      expect(pdf.baixar).toHaveBeenLastCalledWith(expect.objectContaining({ destino: "interno" })),
+    );
     fireEvent.change(screen.getByLabelText("Horas estimadas de trabalho"), {
       target: { value: "5" },
     });
     expect(
-      screen.queryByRole("button", { name: "Gerar PDF do orçamento" }),
+      screen.queryByRole("button", { name: "Gerar PDF para o cliente" }),
     ).not.toBeInTheDocument();
   });
   it("mostra os serviços completos na página com busca, sem opções vazias, e preserva a seleção ao cancelar", () => {

@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Calculator, ExternalLink, Copy, Scale, Clock3, FileDown } from "lucide-react";
-import type { DadosPdf, IdentificacaoPdf } from "@/lib/orcamento-pdf";
+import type { DadosPdf, DestinoPdfContratual, IdentificacaoPdf } from "@/lib/orcamento-pdf";
 import { SeletorArea, SeletorServico } from "./SeletorServico";
 import { toast } from "sonner";
 import { Button, Field, inputCls } from "@/components/hub/forms";
@@ -144,11 +144,12 @@ export function OrcamentosWorkspace() {
       );
     }
   }
-  async function gerarPdf() {
+  async function gerarPdf(destino: DestinoPdfContratual = "cliente") {
     const dados: DadosPdf | null =
       aba === "contratuais" && resultado && selecionado
         ? {
             tipo: "contratual",
+            destino,
             entrada: { ...v, base: usaBase ? v.base : "" },
             resultado,
             servico: selecionado,
@@ -215,18 +216,22 @@ export function OrcamentosWorkspace() {
             </Field>
           </div>
         </details>
-        <Button variant="copper" disabled={gerandoPdf} onClick={gerarPdf}>
-          <FileDown className="h-4 w-4" />
-          {gerandoPdf
-            ? "Gerando PDF…"
-            : aba === "contratuais"
-              ? "Gerar PDF do orçamento"
-              : "Gerar PDF da estimativa"}
-        </Button>
-        <p className="text-xs text-muted-foreground">
-          O arquivo será baixado no navegador. Inclui os fundamentos da OAB e a observação sobre
-          aviltamento de honorários, sem envio automático a terceiros.
-        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="copper" disabled={gerandoPdf} onClick={() => gerarPdf()}>
+            <FileDown className="h-4 w-4" />
+            {gerandoPdf
+              ? "Gerando PDF…"
+              : aba === "contratuais"
+                ? "Gerar PDF para o cliente"
+                : "Gerar PDF da estimativa"}
+          </Button>
+          {aba === "contratuais" && (
+            <Button variant="outline" disabled={gerandoPdf} onClick={() => gerarPdf("interno")}>
+              <FileDown className="h-4 w-4" />
+              Gerar memória de cálculo
+            </Button>
+          )}
+        </div>
       </div>
     );
   }
