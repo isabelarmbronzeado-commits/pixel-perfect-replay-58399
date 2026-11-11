@@ -1,6 +1,9 @@
-import { lerCentavos, moeda } from "./financeiro";
+import { moeda } from "./financeiro";
 import {
-  decimal100,
+  explicarHonorarios,
+  REFERENCIA_ORCAMENTO,
+  CONDICOES_ORCAMENTO,
+  DESPESAS_ORCAMENTO,
   precisaBaseEconomica,
   usaPercentualContratual,
   type EntradaOrcamento,
@@ -92,31 +95,6 @@ export function carregarMotorPdf(): Promise<MotorPdf> {
     document.head.appendChild(script);
   });
   return carregando;
-}
-function explicarHonorarios({
-  entrada,
-  resultado,
-  servico,
-}: Extract<DadosPdf, { tipo: "contratual" }>) {
-  const base = lerCentavos(entrada.base);
-  const formatarPercentual = (valor: number) =>
-    valor.toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + "%";
-
-  if (resultado.sugerido === resultado.piso) {
-    if (resultado.manual)
-      return "O valor segue o mínimo conferido para as condições deste serviço.";
-    if (servico.percentualMinimo && resultado.piso === resultado.pisoPercentual && base) {
-      return `O valor corresponde ao percentual mínimo de ${formatarPercentual(servico.percentualMinimo)} aplicado sobre ${moeda(base)}.`;
-    }
-    return entrada.ano === "2024"
-      ? "O valor segue o mínimo fixo indicado na tabela para este serviço."
-      : `O valor segue o mínimo fixo da tabela, atualizado pelo IPCA para ${entrada.ano}.`;
-  }
-  const percentual = decimal100(entrada.percentual, 100);
-  if (base && percentual && resultado.sugerido === resultado.percentual) {
-    return `O valor corresponde ao percentual adotado neste orçamento, de ${formatarPercentual(percentual / 100)} sobre ${moeda(base)}.`;
-  }
-  return "O valor foi calculado com base no trabalho estimado para este serviço.";
 }
 export async function montarOrcamentoPdf(dados: DadosPdf, motor: MotorPdf, logo?: Uint8Array) {
   const doc = await motor.PDFDocument.create();
@@ -291,19 +269,12 @@ export async function montarOrcamentoPdf(dados: DadosPdf, motor: MotorPdf, logo?
       paragrafo("Estimativa preliminar, sujeita à revisão do escritório.", 10, negrito, vinho);
     destaque("Honorários estimados", resultado.sugerido);
     paragrafo(explicarHonorarios(dados));
-    paragrafo(
-      "Referência consultada: Tabela de Honorários da OAB/PB (Resolução nº 04/2024/CP).",
-      9,
-      normal,
-      cinza,
-    );
+    paragrafo(REFERENCIA_ORCAMENTO, 9, normal, cinza);
     secao("Serviço");
     paragrafo(servico.servico, 11, negrito);
     secao("Condições do orçamento");
-    paragrafo("O escopo do serviço e a forma de pagamento serão definidos no contrato.");
-    paragrafo(
-      "Custas, tributos, deslocamentos e outras despesas não estão incluídos. Recursos e outros atos fora do escopo podem ser orçados à parte.",
-    );
+    paragrafo(CONDICOES_ORCAMENTO);
+    paragrafo(DESPESAS_ORCAMENTO);
   } else if (dados.tipo === "contratual") {
     const { servico: s, entrada: v, resultado: r } = dados;
     paragrafo("Uso interno do escritório", 10, negrito, vinho);
