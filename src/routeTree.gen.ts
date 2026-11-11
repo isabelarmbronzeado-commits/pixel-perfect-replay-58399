@@ -22,6 +22,8 @@ import { Route as AuthenticatedOrcamentosRouteImport } from './routes/_authentic
 import { Route as AuthenticatedPerfilRouteImport } from './routes/_authenticated/perfil'
 import { Route as AuthenticatedPrazosRouteImport } from './routes/_authenticated/prazos'
 import { Route as AuthenticatedProcessosRouteImport } from './routes/_authenticated/processos'
+import { Route as ApiCronAgendaNotificacoesRouteImport } from './routes/api/cron/agenda-notificacoes'
+import { Route as ApiPublicCronAgendaNotificacoesRouteImport } from './routes/api/public/cron/agenda-notificacoes'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
@@ -88,6 +90,18 @@ const AuthenticatedProcessosRoute = AuthenticatedProcessosRouteImport.update({
   path: '/processos',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiCronAgendaNotificacoesRoute =
+  ApiCronAgendaNotificacoesRouteImport.update({
+    id: '/api/cron/agenda-notificacoes',
+    path: '/api/cron/agenda-notificacoes',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicCronAgendaNotificacoesRoute =
+  ApiPublicCronAgendaNotificacoesRouteImport.update({
+    id: '/api/public/cron/agenda-notificacoes',
+    path: '/api/public/cron/agenda-notificacoes',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
@@ -102,6 +116,8 @@ export interface FileRoutesByFullPath {
   '/perfil': typeof AuthenticatedPerfilRoute
   '/prazos': typeof AuthenticatedPrazosRoute
   '/processos': typeof AuthenticatedProcessosRoute
+  '/api/cron/agenda-notificacoes': typeof ApiCronAgendaNotificacoesRoute
+  '/api/public/cron/agenda-notificacoes': typeof ApiPublicCronAgendaNotificacoesRoute
 }
 export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
@@ -116,6 +132,8 @@ export interface FileRoutesByTo {
   '/prazos': typeof AuthenticatedPrazosRoute
   '/processos': typeof AuthenticatedProcessosRoute
   '/': typeof AuthenticatedIndexRoute
+  '/api/cron/agenda-notificacoes': typeof ApiCronAgendaNotificacoesRoute
+  '/api/public/cron/agenda-notificacoes': typeof ApiPublicCronAgendaNotificacoesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -132,6 +150,8 @@ export interface FileRoutesById {
   '/_authenticated/prazos': typeof AuthenticatedPrazosRoute
   '/_authenticated/processos': typeof AuthenticatedProcessosRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
+  '/api/cron/agenda-notificacoes': typeof ApiCronAgendaNotificacoesRoute
+  '/api/public/cron/agenda-notificacoes': typeof ApiPublicCronAgendaNotificacoesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -148,6 +168,8 @@ export interface FileRouteTypes {
     | '/perfil'
     | '/prazos'
     | '/processos'
+    | '/api/cron/agenda-notificacoes'
+    | '/api/public/cron/agenda-notificacoes'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/auth'
@@ -162,6 +184,8 @@ export interface FileRouteTypes {
     | '/prazos'
     | '/processos'
     | '/'
+    | '/api/cron/agenda-notificacoes'
+    | '/api/public/cron/agenda-notificacoes'
   id:
     | '__root__'
     | '/_authenticated'
@@ -177,12 +201,16 @@ export interface FileRouteTypes {
     | '/_authenticated/prazos'
     | '/_authenticated/processos'
     | '/_authenticated/'
+    | '/api/cron/agenda-notificacoes'
+    | '/api/public/cron/agenda-notificacoes'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  ApiCronAgendaNotificacoesRoute: typeof ApiCronAgendaNotificacoesRoute
+  ApiPublicCronAgendaNotificacoesRoute: typeof ApiPublicCronAgendaNotificacoesRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -278,6 +306,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProcessosRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/cron/agenda-notificacoes': {
+      id: '/api/cron/agenda-notificacoes'
+      path: '/api/cron/agenda-notificacoes'
+      fullPath: '/api/cron/agenda-notificacoes'
+      preLoaderRoute: typeof ApiCronAgendaNotificacoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/cron/agenda-notificacoes': {
+      id: '/api/public/cron/agenda-notificacoes'
+      path: '/api/public/cron/agenda-notificacoes'
+      fullPath: '/api/public/cron/agenda-notificacoes'
+      preLoaderRoute: typeof ApiPublicCronAgendaNotificacoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -314,6 +356,8 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  ApiCronAgendaNotificacoesRoute: ApiCronAgendaNotificacoesRoute,
+  ApiPublicCronAgendaNotificacoesRoute: ApiPublicCronAgendaNotificacoesRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

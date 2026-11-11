@@ -15,7 +15,11 @@ export type EnvioAgendaPush = {
 
 type NotificacaoBanco = Omit<Database, "public"> & {
   public: Omit<Database["public"], "Functions"> & {
-    Functions: Database["public"]["Functions"] & {
+    Functions: Omit<Database["public"]["Functions"],
+      "agenda_push_inscrever" | "agenda_push_situacao" | "agenda_push_operacional" |
+      "agenda_push_reservar" | "agenda_push_ainda_valido" | "agenda_push_finalizar" |
+      "agenda_push_registrar_ciclo"
+    > & {
       agenda_push_inscrever: {
         Args: { p_usuario: string; p_endpoint: string; p_p256dh: string; p_segredo: string };
         Returns: boolean;

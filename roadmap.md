@@ -9,3 +9,5 @@ Spec: user-provided brief (pt-BR, BRL, DD/MM/AAAA, America/Sao_Paulo).
 - [ ] 6. Google Agenda (conector oficial)
   - [x] Definir exclusivamente a Agenda Jurídica como calendário do escritório, sem alterar eventos ou telas.
 - [ ] 7. Testes dos fluxos completos
+- [x] Configurar job nativo de lembretes a cada minuto com autenticação da plataforma (Lembretes-da-agenda).
+- [ ] Confirmar execução bem-sucedida dos lembretes: primeira chamada em 11/11/2026 15:07 retornou HTTP 404; aguarda publicação do callback /api/public/cron/agenda-notificacoes, sem publicar nesta etapa.

@@ -14,3 +14,4 @@
 - Future Google Calendar operations must use OFFICE_CALENDAR_ID from src/lib/google-calendar-config.ts and reject caller-supplied calendar selection. Why: the app must target only the administrator-selected office calendar, while OAuth connection permissions remain account-scoped.
 - All app pages live under src/routes/_authenticated/ (no public pages except /auth and /reset-password); public signup is disabled and users are created by an admin. Why: internal invite-only office tool.
 - Roles live in public.user_roles (app_role: admin, advogado) checked via has_role(); the first created user becomes admin by trigger, later ones advogado. Why: avoid privilege escalation and allow future invites.
+- Managed agenda reminder jobs use /api/public/cron/agenda-notificacoes with authenticateCronRequest before the existing sender; preserve the legacy /api/cron route. Why: native schedules require the public callback prefix without weakening Hub authentication.
