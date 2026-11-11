@@ -22,7 +22,7 @@ function deps(etag: string | null = null) {
     data:
       nome === "is_active_member" || nome === "hub_google_permitido"
         ? true
-        : nome === "agenda_google_preparar"
+        : nome === "agenda_google_preparar" || nome === "agenda_google_preparar_com_participantes"
           ? { compromisso: { id }, vinculo: { evento_id: gid, operacao_id: op, etag } }
           : true,
     error: null,
@@ -65,6 +65,17 @@ describe("Gravação protegida na agenda unificada", () => {
       "agenda_google_finalizar",
       expect.objectContaining({ p_estado: "sincronizado", p_etag: '"v1"' }),
     );
+  });
+  it("salva participantes no Hub sem enviar convidados ao Google", async () => {
+    const d = deps();
+    expect(await gravarAgendaUnificada({ id, dados, participantes: [op] }, d)).toMatchObject({
+      ok: true,
+    });
+    expect(d.rpc).toHaveBeenCalledWith(
+      "agenda_google_preparar_com_participantes",
+      expect.objectContaining({ p_id: id, p_participantes: [op] }),
+    );
+    expect(JSON.parse(d.fetcher.mock.calls[0]![1].body)).not.toHaveProperty("attendees");
   });
   it("recusa conta inativa e escolha de outro calendário sem gravar", async () => {
     const d = deps();

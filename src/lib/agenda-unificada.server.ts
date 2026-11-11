@@ -53,7 +53,7 @@ export async function gravarAgendaUnificada(
     return falha("ACESSO_NEGADO", "Sua conta precisa estar ativa no escritório.");
   const { data: google, error: eg } = await bancoPrivado(
     d.banco as unknown as SupabaseClient<Database>,
-  ).rpc("hub_google_permitido");
+  ).rpc("hub_google_permitido", {});
   if (eg || !google) return falha("ACESSO_NEGADO", "A conexão Google é exclusiva da proprietária.");
   const validado = salvarUnificadoSchema.safeParse(input);
   if (!validado.success)
@@ -69,20 +69,32 @@ export async function gravarAgendaUnificada(
       "CONFIGURACAO_PENDENTE",
       "A conexão Google precisa estar disponível no servidor do projeto.",
     );
-  const { data: preparado, error } = await d.banco.rpc("agenda_google_preparar", {
+  const reservaArgs = {
     p_id: v.id,
     p_dados: linhaCompromisso(v.dados),
-    ...(v.googleId ? { p_google_id: v.googleId } : {}),
-    ...(v.etag ? { p_etag: v.etag } : {}),
-  });
+    p_google_id: v.googleId ?? null,
+    p_etag: v.etag ?? null,
+  };
+  const { data: preparado, error } =
+    v.participantes === undefined
+      ? await d.banco.rpc("agenda_google_preparar", reservaArgs)
+      : await d.banco.rpc("agenda_google_preparar_com_participantes", {
+          ...reservaArgs,
+          p_participantes: v.participantes,
+        });
   if (error)
     return falha(
       error.code,
       ["42883", "PGRST202", "42P01"].includes(error.code)
-        ? "Instale 0011_agenda_unificada.sql no banco antes de usar a agenda unificada."
-        : error.code === "55P03"
-          ? "Uma gravação desse evento está em andamento. Aguarde e tente novamente."
-          : "Não foi possível preparar o compromisso. Atualize a página e confira seus vínculos.",
+        ? v.participantes === undefined
+          ? "Instale 0011_agenda_unificada.sql no banco antes de usar a agenda unificada."
+          : "Instale 0015_agenda_compromissos_compartilhados.sql no banco para compartilhar."
+        : error.code === "22023" &&
+            error.message === "Selecione somente outros membros ativos do escritório."
+          ? error.message
+          : error.code === "55P03"
+            ? "Uma gravação desse evento está em andamento. Aguarde e tente novamente."
+            : "Não foi possível preparar o compromisso. Atualize a página e confira seus vínculos.",
     );
   const reserva = reservaSchema.safeParse(preparado);
   if (!reserva.success)
@@ -101,8 +113,8 @@ export async function gravarAgendaUnificada(
       p_id: id,
       p_operacao: op,
       p_estado: estado,
-      ...(etag ? { p_etag: etag } : {}),
-      ...(evento ? { p_evento: evento } : {}),
+      p_etag: etag,
+      p_evento: evento,
     });
     return !r.error && r.data === true;
   }
@@ -289,7 +301,7 @@ export async function publicarCompromisso(id: string, d: Deps): Promise<Resultad
   if (error || ativo !== true) return falha("ACESSO_NEGADO", "Sua conta precisa estar ativa.");
   const { data: google, error: eg } = await bancoPrivado(
     d.banco as unknown as SupabaseClient<Database>,
-  ).rpc("hub_google_permitido");
+  ).rpc("hub_google_permitido", {});
   if (eg || !google) return falha("ACESSO_NEGADO", "A conexão Google é exclusiva da proprietária.");
   const { data: anterior, error: ev } = await d.banco
     .from("agenda_google_vinculos")

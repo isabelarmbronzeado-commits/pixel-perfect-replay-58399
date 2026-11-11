@@ -1,7 +1,8 @@
 import type { Tables } from "@/integrations/supabase/types";
 import { dataValida } from "@/lib/financeiro";
 import { somarDias, relogioSP, type RelogioSP } from "@/lib/prazos";
-export type Compromisso = Omit<Tables<"compromissos">, "proprietario_id"> & {
+export type Compromisso = Tables<"compromissos"> & {
+  participantes?: string[];
   proprietario_id?: string;
   clientes: { nome: string } | null;
   processos: {

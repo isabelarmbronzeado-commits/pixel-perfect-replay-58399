@@ -14,6 +14,7 @@ export const salvarAgendaUnificada = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: google, error: eg } = await bancoPrivado(context.supabase).rpc(
       "hub_google_permitido",
+      {},
     );
     if (eg)
       return {
@@ -21,6 +22,7 @@ export const salvarAgendaUnificada = createServerFn({ method: "POST" })
         codigo: "ACESSO_NEGADO",
         mensagem: "Não foi possível conferir as permissões da agenda.",
       };
+    const banco = context.supabase as unknown as ClienteAgenda;
     if (!google) {
       if (data.googleId || data.etag)
         return {
@@ -28,9 +30,16 @@ export const salvarAgendaUnificada = createServerFn({ method: "POST" })
           codigo: "ACESSO_NEGADO",
           mensagem: "Sua agenda é manual; a conexão Google é exclusiva da proprietária.",
         };
-      const { error } = await context.supabase
+      const { error } = await banco
         .from("compromissos")
-        .upsert({ id: data.id, ...linhaCompromisso(data.dados) }, { onConflict: "id" })
+        .upsert(
+          {
+            id: data.id,
+            ...linhaCompromisso(data.dados),
+            ...(data.participantes !== undefined ? { participantes: data.participantes } : {}),
+          },
+          { onConflict: "id" },
+        )
         .select("id")
         .single();
       return error
@@ -49,7 +58,7 @@ export const salvarAgendaUnificada = createServerFn({ method: "POST" })
     }
     const { gravarAgendaUnificada } = await import("./agenda-unificada.server");
     return gravarAgendaUnificada(data, {
-      banco: context.supabase as unknown as ClienteAgenda,
+      banco,
       userId: context.userId,
       env: process.env,
       fetcher: fetch,

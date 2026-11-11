@@ -13,9 +13,15 @@ export type VinculoGoogle = {
   reservado_ate: string | null;
   updated_at: string;
 };
-export type BancoAgenda = Database & {
-  public: Database["public"] & {
-    Tables: Database["public"]["Tables"] & {
+type TabelaCompromissos = Database["public"]["Tables"]["compromissos"];
+export type BancoAgenda = Omit<Database, "public"> & {
+  public: Omit<Database["public"], "Tables" | "Functions"> & {
+    Tables: Omit<Database["public"]["Tables"], "compromissos"> & {
+      compromissos: Omit<TabelaCompromissos, "Row" | "Insert" | "Update"> & {
+        Row: TabelaCompromissos["Row"] & { participantes: string[] };
+        Insert: TabelaCompromissos["Insert"] & { participantes?: string[] };
+        Update: TabelaCompromissos["Update"] & { participantes?: string[] };
+      };
       agenda_google_vinculos: {
         Row: VinculoGoogle;
         Insert: never;
@@ -25,11 +31,16 @@ export type BancoAgenda = Database & {
     };
     Functions: Database["public"]["Functions"] & {
       agenda_google_preparar: {
+        Args: { p_id: string; p_dados: Json; p_google_id: string | null; p_etag: string | null };
+        Returns: Json;
+      };
+      agenda_google_preparar_com_participantes: {
         Args: {
           p_id: string;
           p_dados: Json;
-          p_google_id?: string | null;
-          p_etag?: string | null;
+          p_google_id: string | null;
+          p_etag: string | null;
+          p_participantes: string[];
         };
         Returns: Json;
       };
@@ -38,8 +49,8 @@ export type BancoAgenda = Database & {
           p_id: string;
           p_operacao: string;
           p_estado: string;
-          p_etag?: string | null;
-          p_evento?: Json | null;
+          p_etag: string | null;
+          p_evento: Json | null;
         };
         Returns: boolean;
       };
@@ -83,6 +94,7 @@ export const salvarUnificadoSchema = z
   .object({
     id: z.string().uuid(),
     dados: dadosCompromissoSchema,
+    participantes: z.array(z.string().uuid()).max(100).optional(),
     googleId: z
       .string()
       .regex(/^[a-zA-Z0-9_-]{1,1024}$/)
