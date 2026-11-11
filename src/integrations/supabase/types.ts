@@ -161,6 +161,7 @@ export type Database = {
           lembrete_minutos: number
           link: string | null
           local: string | null
+          participantes: string[]
           prazo_id: string | null
           processo_id: string | null
           proprietario_id: string
@@ -185,6 +186,7 @@ export type Database = {
           lembrete_minutos?: number
           link?: string | null
           local?: string | null
+          participantes?: string[]
           prazo_id?: string | null
           processo_id?: string | null
           proprietario_id?: string
@@ -209,6 +211,7 @@ export type Database = {
           lembrete_minutos?: number
           link?: string | null
           local?: string | null
+          participantes?: string[]
           prazo_id?: string | null
           processo_id?: string | null
           proprietario_id?: string
@@ -912,6 +915,16 @@ export type Database = {
           p_etag?: string
           p_google_id?: string
           p_id: string
+        }
+        Returns: Json
+      }
+      agenda_google_preparar_com_participantes: {
+        Args: {
+          p_dados: Json
+          p_etag: string
+          p_google_id: string
+          p_id: string
+          p_participantes: string[]
         }
         Returns: Json
       }
