@@ -1,7 +1,12 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OrcamentosWorkspace } from "./OrcamentosWorkspace";
 import { SERVICOS_OAB } from "@/lib/orcamentos";
+const pdf = vi.hoisted(() => ({ baixar: vi.fn() }));
+vi.mock("@/lib/orcamento-pdf", () => ({ baixarOrcamentoPdf: pdf.baixar }));
+beforeEach(() => {
+  pdf.baixar.mockReset().mockResolvedValue(undefined);
+});
 afterEach(cleanup);
 function escolher(id: string) {
   const servico = SERVICOS_OAB.find((s) => s.id === id)!;
@@ -13,7 +18,36 @@ function escolher(id: string) {
 }
 
 describe("Calculadora no hub", () => {
-  it("mostra os serviços completos em janela com busca, sem opções vazias, e preserva a seleção ao cancelar", () => {
+  it("exporta o resultado calculado com os dados opcionais e impede exportar valor desatualizado", async () => {
+    render(<OrcamentosWorkspace />);
+    expect(
+      screen.queryByRole("button", { name: "Gerar PDF do orçamento" }),
+    ).not.toBeInTheDocument();
+    escolher(SERVICOS_OAB.find((s) => s.servico === "Com orientação verbal")!.id);
+    fireEvent.click(screen.getByRole("button", { name: "Calcular orçamento" }));
+    fireEvent.click(screen.getByText("Dados para o PDF (opcionais)"));
+    fireEvent.change(screen.getByLabelText("Cliente / interessado"), {
+      target: { value: "Cliente fictício" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Gerar PDF do orçamento" }));
+    await waitFor(() =>
+      expect(pdf.baixar).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tipo: "contratual",
+          identificacao: { cliente: "Cliente fictício", profissional: "", oab: "" },
+          entrada: expect.objectContaining({ base: "", percentual: "" }),
+          resultado: expect.objectContaining({ sugerido: expect.any(Number) }),
+        }),
+      ),
+    );
+    fireEvent.change(screen.getByLabelText("Horas estimadas de trabalho"), {
+      target: { value: "5" },
+    });
+    expect(
+      screen.queryByRole("button", { name: "Gerar PDF do orçamento" }),
+    ).not.toBeInTheDocument();
+  });
+  it("mostra os serviços completos na página com busca, sem opções vazias, e preserva a seleção ao cancelar", () => {
     render(<OrcamentosWorkspace />);
     const s = SERVICOS_OAB.find((s) => s.servico.length > 200)!;
     escolher(s.id);
@@ -37,6 +71,10 @@ describe("Calculadora no hub", () => {
     expect(
       screen.queryByLabelText("Base econômica para os percentuais (R$)"),
     ).not.toBeInTheDocument();
+    const incluir = screen.getByRole("checkbox", { name: /Incluir percentual contratual/ });
+    expect(incluir).not.toBeChecked();
+    expect(screen.queryByLabelText("Percentual contratual pretendido (%)")).toBeNull();
+    fireEvent.click(incluir);
     fireEvent.change(screen.getByLabelText("Percentual contratual pretendido (%)"), {
       target: { value: "1" },
     });
@@ -52,12 +90,11 @@ describe("Calculadora no hub", () => {
     expect(
       screen.getByText(/Critério que definiu o resultado: percentual pretendido/),
     ).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Percentual contratual pretendido (%)"), {
-      target: { value: "0" },
-    });
-    expect(
-      screen.queryByLabelText("Base econômica para os percentuais (R$)"),
-    ).not.toBeInTheDocument();
+    fireEvent.click(incluir);
+    expect(screen.queryByLabelText("Base econômica para os percentuais (R$)")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Calcular orçamento" }));
+    expect(screen.queryByText("Percentual contratual pretendido")).toBeNull();
+    expect(screen.getByText("Memória do cálculo")).toBeInTheDocument();
   });
   it("calcula o orçamento e retira o resultado anterior após alterar o preenchimento", () => {
     render(<OrcamentosWorkspace />);
@@ -91,9 +128,8 @@ describe("Calculadora no hub", () => {
   });
   it("filtra o catálogo por área e exibe erro sem resultado falso", () => {
     render(<OrcamentosWorkspace />);
-    fireEvent.change(screen.getByLabelText("Área da tabela"), {
-      target: { value: SERVICOS_OAB.find((s) => s.area.startsWith("XII —"))!.area },
-    });
+    fireEvent.click(screen.getByRole("button", { name: "Selecionar área da tabela" }));
+    fireEvent.click(screen.getByText(SERVICOS_OAB.find((s) => s.area.startsWith("XII —"))!.area));
     const s = SERVICOS_OAB.find((s) => s.area.startsWith("XII —"))!;
     escolher(s.id);
     fireEvent.change(screen.getByLabelText("Horas estimadas de trabalho"), {

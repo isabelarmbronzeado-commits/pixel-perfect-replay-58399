@@ -60,11 +60,14 @@ export type Orcamento = {
   alertas: string[];
   manual: boolean;
 };
+export function usaPercentualContratual(percentual: string) {
+  return (decimal100(percentual, 100) ?? 0) > 0;
+}
 export function precisaBaseEconomica(
   v: Pick<EntradaOrcamento, "servicoId" | "percentual" | "quotaLitis">,
 ) {
   const s = SERVICOS_OAB.find((s) => s.id === v.servicoId);
-  return !!s?.percentualMinimo || (decimal100(v.percentual, 100) ?? 0) > 0 || v.quotaLitis;
+  return !!s?.percentualMinimo || usaPercentualContratual(v.percentual) || v.quotaLitis;
 }
 export function calcularOrcamento(v: EntradaOrcamento): Orcamento {
   const s = SERVICOS_OAB.find((s) => s.id === v.servicoId);
@@ -79,7 +82,7 @@ export function calcularOrcamento(v: EntradaOrcamento): Orcamento {
     );
   const valorHora = dinheiro(v.valorHora, true);
   const base = precisaBaseEconomica(v) ? dinheiro(v.base) : 0;
-  const percentual = decimal100(v.percentual, 100);
+  const percentual = v.percentual.trim() ? decimal100(v.percentual, 100) : 0;
   if (percentual === null)
     throw new Error("Informe um percentual entre 0 e 100, com até duas casas decimais.");
   if ((percentual > 0 || s.percentualMinimo || v.quotaLitis) && base === 0)

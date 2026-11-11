@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Calculator, ExternalLink, Copy, Scale, Clock3 } from "lucide-react";
-import { SeletorServico } from "./SeletorServico";
+import { Calculator, ExternalLink, Copy, Scale, Clock3, FileDown } from "lucide-react";
+import type { DadosPdf, IdentificacaoPdf } from "@/lib/orcamento-pdf";
+import { SeletorArea, SeletorServico } from "./SeletorServico";
 import { toast } from "sonner";
 import { Button, Field, inputCls } from "@/components/hub/forms";
 import { PageHeader, Panel } from "@/components/hub/kit";
@@ -14,6 +15,7 @@ import {
   atualizarPiso,
   calcularOrcamento,
   precisaBaseEconomica,
+  usaPercentualContratual,
   calcularSucumbencia,
   type AnoTabela,
   type EntradaOrcamento,
@@ -27,7 +29,7 @@ const vazio = (): EntradaOrcamento => ({
   valorHora: valorInput(atualizarPiso(53085, "2026")),
   complexidade: "1",
   base: "",
-  percentual: "0",
+  percentual: "",
   pisoManual: "",
   conferido: false,
   quotaLitis: false,
@@ -45,6 +47,7 @@ function Valor({ value }: { value: number }) {
 export function OrcamentosWorkspace() {
   const [aba, setAba] = useState<"contratuais" | "sucumbenciais">("contratuais");
   const [v, setV] = useState(vazio);
+  const [incluirPercentual, setIncluirPercentual] = useState(false);
   const [area, setArea] = useState("");
   const [busca, setBusca] = useState("");
   const [resultado, setResultado] = useState<Orcamento | null>(null);
@@ -54,8 +57,16 @@ export function OrcamentosWorkspace() {
   const [pctSuc, setPctSuc] = useState("10");
   const [suc, setSuc] = useState<number | null>(null);
   const [erroSuc, setErroSuc] = useState("");
+  const [identificacao, setIdentificacao] = useState<IdentificacaoPdf>({
+    cliente: "",
+    profissional: "",
+    oab: "",
+  });
+  const [gerandoPdf, setGerandoPdf] = useState(false);
   const selecionado = SERVICOS_OAB.find((s) => s.id === v.servicoId);
   const usaBase = precisaBaseEconomica(v);
+  const usaPercentual = usaPercentualContratual(v.percentual);
+  const usaPisoPercentual = Boolean(selecionado?.percentualMinimo);
   const lista = SERVICOS_OAB.filter(
     (s) =>
       (!area || s.area === area) &&
@@ -71,6 +82,17 @@ export function OrcamentosWorkspace() {
     setResultado(null);
     setErro("");
   };
+  function alternarPercentual(marcado: boolean) {
+    setIncluirPercentual(marcado);
+    if (!marcado) {
+      setV((old) => {
+        const entrada = { ...old, percentual: "" };
+        return precisaBaseEconomica(entrada) ? entrada : { ...entrada, base: "" };
+      });
+      setResultado(null);
+      setErro("");
+    }
+  }
   function calcular(e: FormEvent) {
     e.preventDefault();
     try {
@@ -100,13 +122,12 @@ export function OrcamentosWorkspace() {
             `Referência: Resolução OAB/PB 04/2024/CP; valores ${v.ano === "2024" ? "originais de 2024" : `recompostos pelo IPCA para ${v.ano}`}.`,
             `Horas: ${v.horas}; hora: R$ ${v.valorHora}; fator de complexidade do escritório: ${v.complexidade}.`,
             `Trabalho estimado: ${moeda(resultado.trabalho)}.`,
-            ...(usaBase
-              ? [
-                  `Base econômica: R$ ${v.base}; percentual pretendido: ${v.percentual}% = ${moeda(resultado.percentual)}.`,
-                ]
+            ...(usaBase ? [`Base econômica: R$ ${v.base}.`] : []),
+            ...(usaPercentual
+              ? [`Percentual pretendido: ${v.percentual}% = ${moeda(resultado.percentual)}.`]
               : []),
             `Piso ${resultado.manual ? "conferido manualmente" : "calculado"}: ${moeda(resultado.piso)}.`,
-            `Resultado (maior entre piso, trabalho e percentual): ${moeda(resultado.sugerido)}.`,
+            `Resultado (maior entre ${usaPercentual ? "piso, trabalho e percentual" : "piso e trabalho"}): ${moeda(resultado.sugerido)}.`,
             ...resultado.alertas.map((a) => `Atenção: ${a}`),
             "Estimativa de honorários, sem despesas processuais. Conferir escopo e condições antes da contratação.",
           ].join("\n")
@@ -123,6 +144,92 @@ export function OrcamentosWorkspace() {
       );
     }
   }
+  async function gerarPdf() {
+    const dados: DadosPdf | null =
+      aba === "contratuais" && resultado && selecionado
+        ? {
+            tipo: "contratual",
+            entrada: { ...v, base: usaBase ? v.base : "" },
+            resultado,
+            servico: selecionado,
+            identificacao: { ...identificacao },
+            emitidoEm: new Date(),
+          }
+        : aba === "sucumbenciais" && suc !== null
+          ? {
+              tipo: "sucumbencial",
+              base: baseSuc,
+              tipoBase,
+              percentual: pctSuc,
+              valor: suc,
+              identificacao: { ...identificacao },
+              emitidoEm: new Date(),
+            }
+          : null;
+    if (!dados || gerandoPdf) return;
+    setGerandoPdf(true);
+    try {
+      const { baixarOrcamentoPdf } = await import("@/lib/orcamento-pdf");
+      await baixarOrcamentoPdf(dados);
+      toast.success("PDF gerado. Confira os downloads do navegador.");
+    } catch (e) {
+      toast.error(
+        e instanceof Error ? e.message : "Não foi possível gerar o PDF. Tente novamente.",
+      );
+    } finally {
+      setGerandoPdf(false);
+    }
+  }
+  function exportacaoPdf() {
+    return (
+      <div className="space-y-3 border-t border-border pt-4">
+        <details className="rounded-md border border-border p-3 text-sm">
+          <summary className="cursor-pointer font-medium">Dados para o PDF (opcionais)</summary>
+          <div className="mt-3 space-y-3">
+            <Field label="Cliente / interessado">
+              <input
+                maxLength={150}
+                className={inputCls}
+                value={identificacao.cliente}
+                onChange={(e) => setIdentificacao((old) => ({ ...old, cliente: e.target.value }))}
+              />
+            </Field>
+            <Field label="Profissional responsável">
+              <input
+                maxLength={150}
+                className={inputCls}
+                value={identificacao.profissional}
+                onChange={(e) =>
+                  setIdentificacao((old) => ({ ...old, profissional: e.target.value }))
+                }
+              />
+            </Field>
+            <Field label="Inscrição OAB/UF">
+              <input
+                maxLength={60}
+                className={inputCls}
+                placeholder="Informe somente se aplicável"
+                value={identificacao.oab}
+                onChange={(e) => setIdentificacao((old) => ({ ...old, oab: e.target.value }))}
+              />
+            </Field>
+          </div>
+        </details>
+        <Button variant="copper" disabled={gerandoPdf} onClick={gerarPdf}>
+          <FileDown className="h-4 w-4" />
+          {gerandoPdf
+            ? "Gerando PDF…"
+            : aba === "contratuais"
+              ? "Gerar PDF do orçamento"
+              : "Gerar PDF da estimativa"}
+        </Button>
+        <p className="text-xs text-muted-foreground">
+          O arquivo será baixado no navegador. Inclui os fundamentos da OAB e a observação sobre
+          aviltamento de honorários, sem envio automático a terceiros.
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="space-y-5">
       <PageHeader
@@ -133,6 +240,7 @@ export function OrcamentosWorkspace() {
             variant="outline"
             onClick={() => {
               setV(vazio());
+              setIncluirPercentual(false);
               setArea("");
               setBusca("");
               setResultado(null);
@@ -142,6 +250,7 @@ export function OrcamentosWorkspace() {
               setTipoBase("Valor da causa");
               setSuc(null);
               setErroSuc("");
+              setIdentificacao({ cliente: "", profissional: "", oab: "" });
             }}
           >
             Limpar cálculos
@@ -201,24 +310,16 @@ export function OrcamentosWorkspace() {
         >
           <Panel title="Monte o orçamento" className="min-w-0">
             <form onSubmit={calcular} className="space-y-4">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Área da tabela">
-                  <select
-                    className={inputCls}
-                    value={area}
-                    onChange={(e) => {
-                      setArea(e.target.value);
-                      trocarServico("");
-                    }}
-                  >
-                    <option value="">Todas as áreas</option>
-                    {areas.map((a) => (
-                      <option key={a} value={a}>
-                        {a}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
+              <div className="space-y-3">
+                <SeletorArea
+                  areas={areas}
+                  valor={area}
+                  onChange={(a) => {
+                    setArea(a);
+                    setBusca("");
+                    trocarServico("");
+                  }}
+                />
                 <Field label="Buscar serviço">
                   <input
                     type="search"
@@ -232,7 +333,12 @@ export function OrcamentosWorkspace() {
                   />
                 </Field>
               </div>
-              <SeletorServico servicos={lista} valor={v.servicoId} onChange={trocarServico} />
+              <SeletorServico
+                key={`${area}|${busca}`}
+                servicos={lista}
+                valor={v.servicoId}
+                onChange={trocarServico}
+              />
               {selecionado && (
                 <div className="space-y-2 rounded-md border border-border bg-muted/40 p-3 text-sm">
                   <p className="font-medium break-words">{selecionado.servico}</p>
@@ -314,26 +420,35 @@ export function OrcamentosWorkspace() {
                     <option value="2">Muito elevada — fator 2,00</option>
                   </select>
                 </Field>
-                <Field label="Percentual contratual pretendido (%)">
-                  <input
-                    required
-                    inputMode="decimal"
-                    className={inputCls}
-                    value={v.percentual}
-                    onChange={(e) => set("percentual", e.target.value)}
-                  />
-                </Field>
               </div>
               <p className="text-xs text-muted-foreground">
-                Fatores de complexidade são critérios de simulação do escritório, não índices
-                fixados pela OAB. O percentual pode ser zero quando você deseja comparar apenas o
-                trabalho com o piso fixo.
+                O escritório define o fator de complexidade para estimar o trabalho.
               </p>
-              {usaBase ? (
-                <div className="space-y-2 rounded-md border border-border bg-muted/30 p-3">
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={incluirPercentual}
+                  onChange={(e) => alternarPercentual(e.target.checked)}
+                />
+                Incluir percentual contratual no orçamento (opcional)
+              </label>
+              {(incluirPercentual || usaBase) && (
+                <div className="space-y-3 rounded-md border border-border bg-muted/30 p-3">
+                  {incluirPercentual && (
+                    <Field label="Percentual contratual pretendido (%)">
+                      <input
+                        inputMode="decimal"
+                        className={inputCls}
+                        placeholder="Ex.: 20"
+                        value={v.percentual}
+                        onChange={(e) => set("percentual", e.target.value)}
+                      />
+                    </Field>
+                  )}
                   <Field label="Base econômica para os percentuais (R$)">
                     <input
-                      required
+                      required={usaBase}
                       inputMode="decimal"
                       className={inputCls}
                       placeholder="Ex.: 50.000,00"
@@ -345,30 +460,13 @@ export function OrcamentosWorkspace() {
                     />
                   </Field>
                   <p className="text-xs text-muted-foreground">
-                    É o valor sobre o qual o percentual é aplicado. Exemplo: R$ 10.000,00 × 20% = R$
-                    2.000,00. Esse valor é comparado ao piso e ao trabalho; prevalece o maior, sem
-                    somar os critérios.
+                    {usaPisoPercentual
+                      ? "O serviço selecionado tem piso percentual. Informe a base para calcular esse mínimo."
+                      : v.quotaLitis
+                        ? "Informe a base para conferir os limites da remuneração pelo êxito."
+                        : "Preencha os dois valores para aplicar o percentual. Por exemplo, 20% de R$ 10.000,00 são R$ 2.000,00."}
                   </p>
-                  <p className="text-xs text-muted-foreground">
-                    Use a base prevista para o serviço (proveito econômico, contrato, bens, crédito,
-                    prestações etc.), que pode ser diferente do valor da causa. Em alimentos e
-                    previdenciário, confira as parcelas e condições no PDF.
-                  </p>
-                  {v.quotaLitis &&
-                    !selecionado?.percentualMinimo &&
-                    Number(v.percentual.replace(",", ".")) === 0 && (
-                      <p className="text-xs text-muted-foreground">
-                        Como o percentual está em zero e o serviço não tem percentual mínimo, esta
-                        base será usada somente na conferência dos limites de quota litis.
-                      </p>
-                    )}
                 </div>
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  A base econômica só será solicitada quando houver percentual no cálculo ou quando
-                  você marcar quota litis. Neste preenchimento, a comparação considera o piso e as
-                  horas de trabalho.
-                </p>
               )}
               {selecionado && (selecionado.especial || selecionado.percentualMinimo) ? (
                 <div className="space-y-3">
@@ -400,7 +498,9 @@ export function OrcamentosWorkspace() {
                       checked={v.conferido}
                       onChange={(e) => set("conferido", e.target.checked)}
                     />
-                    Conferi no PDF a base econômica e as condições deste serviço.
+                    {usaBase
+                      ? "Conferi no PDF a base econômica e as condições deste serviço."
+                      : "Conferi no PDF as condições deste serviço."}
                   </label>
                 </div>
               ) : null}
@@ -440,8 +540,9 @@ export function OrcamentosWorkspace() {
                     <Valor value={resultado.sugerido} />
                   </p>
                   <p className="mt-2 text-xs text-muted-foreground">
-                    Maior valor entre o piso, o trabalho estimado e o percentual pretendido. Os três
-                    não são somados.
+                    {usaPercentual
+                      ? "Prevalece o maior valor entre o piso, o trabalho estimado e o percentual pretendido."
+                      : "Prevalece o maior valor entre o piso e o trabalho estimado."}
                   </p>
                 </div>
                 <table className="w-full table-fixed text-sm">
@@ -449,7 +550,9 @@ export function OrcamentosWorkspace() {
                   <tbody className="divide-y divide-border">
                     {[
                       ["Piso fixo recomposto", resultado.pisoFixo],
-                      ["Percentual mínimo sobre a base", resultado.pisoPercentual],
+                      ...(usaPisoPercentual
+                        ? [["Percentual mínimo sobre a base", resultado.pisoPercentual]]
+                        : []),
                       [
                         resultado.manual
                           ? "Piso completo conferido por você"
@@ -457,7 +560,9 @@ export function OrcamentosWorkspace() {
                         resultado.piso,
                       ],
                       ["Horas × valor/hora × complexidade", resultado.trabalho],
-                      ["Percentual contratual pretendido", resultado.percentual],
+                      ...(usaPercentual
+                        ? [["Percentual contratual pretendido", resultado.percentual]]
+                        : []),
                     ].map(([label, val]) => (
                       <tr key={String(label)}>
                         <th
@@ -485,12 +590,14 @@ export function OrcamentosWorkspace() {
                   {[
                     resultado.sugerido === resultado.piso ? "piso de referência" : "",
                     resultado.sugerido === resultado.trabalho ? "horas e complexidade" : "",
-                    resultado.sugerido === resultado.percentual ? "percentual pretendido" : "",
+                    usaPercentual && resultado.sugerido === resultado.percentual
+                      ? "percentual pretendido"
+                      : "",
                   ]
                     .filter(Boolean)
                     .join(" e ")}
                   .
-                  {usaBase &&
+                  {(usaPercentual || usaPisoPercentual) &&
                   Math.max(resultado.percentual, resultado.pisoPercentual) < resultado.sugerido
                     ? " O valor percentual ficou abaixo do critério vencedor; por isso, alterar a base pode não mudar o total."
                     : ""}
@@ -507,6 +614,7 @@ export function OrcamentosWorkspace() {
                   <Copy className="h-4 w-4" />
                   Copiar resumo do cálculo
                 </Button>
+                {exportacaoPdf()}
               </div>
             ) : (
               <div className="space-y-3 py-8 text-sm text-muted-foreground">
@@ -613,6 +721,7 @@ export function OrcamentosWorkspace() {
                     <Copy className="h-4 w-4" />
                     Copiar resumo do cálculo
                   </Button>
+                  {exportacaoPdf()}
                 </>
               ) : (
                 <p className="py-8 text-sm text-muted-foreground">
