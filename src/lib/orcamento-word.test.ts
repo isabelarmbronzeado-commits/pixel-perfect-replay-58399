@@ -63,4 +63,21 @@ describe("Orçamento editável no Word", () => {
     expect(conteudo.match(/7\.500,00/g)).toHaveLength(1);
     expect(conteudo).not.toContain("Uso interno");
   });
+
+  it("inclui a faixa institucional, o logotipo e a hora de emissão do PDF", async () => {
+    const zip = motorWord();
+    const logo = readFileSync("public/images/bronzeado-logo-transparente.png");
+    const arquivo = await zip.loadAsync(await montarOrcamentoWord(exemploWord(), zip, logo), {
+      checkCRC32: true,
+    });
+    const conteudo = await arquivo.file("word/document.xml")!.async("string");
+    const relacoes = await arquivo.file("word/_rels/document.xml.rels")!.async("string");
+    expect(conteudo).toContain('w:fill="0F1F3B"');
+    expect(conteudo).toContain(">Bronzeado</w:t>");
+    expect(conteudo).toContain(">ADVOCACIA</w:t>");
+    expect(conteudo).toContain('r:embed="rIdLogo"');
+    expect(relacoes).toContain('Target="media/bronzeado-logo.png"');
+    expect(arquivo.file("word/media/bronzeado-logo.png")).not.toBeNull();
+    expect(conteudo).toContain("11/11/2026, 15:00 - Horário de São Paulo");
+  });
 });
