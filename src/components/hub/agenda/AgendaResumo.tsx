@@ -90,7 +90,7 @@ export function AgendaResumo() {
       <p className="text-xs text-muted-foreground">
         {acesso.data?.google
           ? "Sua Agenda Jurídica Google e os compromissos visíveis no hub."
-          : "Sua agenda manual e os compromissos dos processos compartilhados."}
+          : "Seus compromissos e os que foram compartilhados com você."}
       </p>
     </div>
   );

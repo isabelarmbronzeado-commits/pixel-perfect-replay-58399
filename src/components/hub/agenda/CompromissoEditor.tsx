@@ -49,6 +49,9 @@ export function CompromissoEditor({
     if (!compromisso) f.responsavel_id = perfil.data?.profile?.id ?? "";
     return f;
   });
+  const [participantes, setParticipantes] = useState<string[] | undefined>(undefined);
+  const outrosMembros = opcoes.data?.pessoas.filter((p) => p.ativo && p.id !== acesso.data?.id);
+  const marcados = participantes ?? compromisso?.participantes ?? [];
   const [erro, setErro] = useState<string | null>(null);
   const salvar = useMutation({
     mutationFn: async () => {
@@ -56,6 +59,7 @@ export function CompromissoEditor({
         data: {
           id: chave.current,
           dados: v,
+          ...(participantes !== undefined ? { participantes } : {}),
           ...(googleId ? { googleId } : {}),
           ...(etag ? { etag } : {}),
         },
@@ -104,7 +108,7 @@ export function CompromissoEditor({
           <DialogDescription>
             {acesso.data?.google
               ? "Horários de São Paulo. Salvar também grava na sua Agenda Jurídica do Google. A descrição será visível no Google."
-              : "Horários de São Paulo. Compromissos salvos no hub, sem conexão Google. Eventos vinculados a processos compartilhados ficam visíveis aos participantes."}
+              : "Horários de São Paulo. Compromissos salvos na agenda do Hub."}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
@@ -257,6 +261,33 @@ export function CompromissoEditor({
                 ))}
               </select>
             </Field>
+            <fieldset className="rounded-md border border-border p-3 sm:col-span-2">
+              <legend className="px-1 text-sm font-medium">Compartilhar com</legend>
+              <p className="mb-2 text-xs text-muted-foreground">
+                Os colegas selecionados verão este compromisso na agenda do Hub, para consulta. Quem
+                já tem acesso pelo processo vinculado continua vendo o compromisso.
+              </p>
+              {outrosMembros?.length === 0 && (
+                <p className="text-sm text-muted-foreground">
+                  Nenhum outro perfil ativo disponível.
+                </p>
+              )}
+              {outrosMembros?.map((p) => (
+                <label key={p.id} className="my-2 flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={marcados.includes(p.id)}
+                    onChange={(e) => {
+                      const ids = outrosMembros
+                        .filter((m) => (m.id === p.id ? e.target.checked : marcados.includes(m.id)))
+                        .map((m) => m.id);
+                      setParticipantes(ids);
+                    }}
+                  />
+                  {p.nome_completo || p.email || "Perfil sem nome"}
+                </label>
+              ))}
+            </fieldset>
             <Field label="Responsável">
               <select
                 className={inputCls}

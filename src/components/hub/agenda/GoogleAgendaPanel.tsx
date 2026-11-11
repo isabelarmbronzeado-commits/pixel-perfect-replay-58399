@@ -141,6 +141,18 @@ export function GoogleAgendaPanel({
   const [detalhe, setDetalhe] = useState<ItemAgenda | null>(null);
   const [obsAlterada, setObsAlterada] = useState(false);
   const [obsSalvando, setObsSalvando] = useState(false);
+  useEffect(() => {
+    const compromissosVisiveis = locais.data;
+    const usuario = acesso.data?.id;
+    if (!compromissosVisiveis || !usuario) return;
+    setDetalhe((atual) => {
+      const interno = atual?.interno;
+      if (!interno || podeEditarRegistro(interno, usuario)) return atual;
+      return compromissosVisiveis.some((c) => c.id === interno.id && c.status !== "cancelado")
+        ? atual
+        : null;
+    });
+  }, [locais.data, acesso.data?.id]);
   function fecharDetalhe() {
     if (obsSalvando) return;
     if (
@@ -365,8 +377,8 @@ export function GoogleAgendaPanel({
         title={processoId ? "Compromissos do processo" : "Agenda"}
         subtitle={
           acesso.data?.google
-            ? "Minha Agenda Jurídica · Google e processos compartilhados"
-            : "Minha agenda · compromissos pessoais e processos compartilhados"
+            ? "Minha Agenda Jurídica · Hub e Google"
+            : "Minha agenda · compromissos pessoais e compartilhados"
         }
         actions={
           <>
@@ -389,8 +401,8 @@ export function GoogleAgendaPanel({
       />
       <p className="rounded-md border border-border bg-muted p-3 text-sm">
         {acesso.data?.google
-          ? "Seus novos compromissos também são gravados no Google. Eventos de outros perfis aparecem aqui somente quando ligados a um processo compartilhado com você."
-          : "Seus compromissos são cadastrados manualmente no hub. Somente eventos vinculados a processos compartilhados ficam visíveis aos participantes."}
+          ? "Seus novos compromissos também são gravados no Google. Os colegas selecionados consultam os eventos compartilhados na agenda do Hub."
+          : "Veja seus compromissos e os que foram compartilhados com você."}
       </p>
       {(locais.isError || vinculos.isError) && (
         <div role="alert" className="rounded-md border border-destructive/30 p-3 text-sm">
