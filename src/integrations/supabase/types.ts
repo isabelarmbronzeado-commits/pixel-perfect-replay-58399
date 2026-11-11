@@ -52,6 +52,101 @@ export type Database = {
           },
         ]
       }
+      agenda_push_dispositivos: {
+        Row: {
+          endpoint: string
+          id: string
+          p256dh: string
+          segredo: string
+          usuario_id: string
+        }
+        Insert: {
+          endpoint: string
+          id?: string
+          p256dh: string
+          segredo: string
+          usuario_id: string
+        }
+        Update: {
+          endpoint?: string
+          id?: string
+          p256dh?: string
+          segredo?: string
+          usuario_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_push_dispositivos_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agenda_push_envios: {
+        Row: {
+          compromisso_id: string
+          concluido: boolean
+          dispositivo_id: string
+          id: string
+          inicio: string
+          retentar_em: string
+          tentativas: number
+          token: string
+        }
+        Insert: {
+          compromisso_id: string
+          concluido?: boolean
+          dispositivo_id: string
+          id?: string
+          inicio: string
+          retentar_em: string
+          tentativas?: number
+          token: string
+        }
+        Update: {
+          compromisso_id?: string
+          concluido?: boolean
+          dispositivo_id?: string
+          id?: string
+          inicio?: string
+          retentar_em?: string
+          tentativas?: number
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_push_envios_compromisso_id_fkey"
+            columns: ["compromisso_id"]
+            isOneToOne: false
+            referencedRelation: "compromissos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_push_envios_dispositivo_id_fkey"
+            columns: ["dispositivo_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_push_dispositivos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agenda_push_estado: {
+        Row: {
+          id: boolean
+          ultimo_ciclo: string
+        }
+        Insert: {
+          id?: boolean
+          ultimo_ciclo: string
+        }
+        Update: {
+          id?: boolean
+          ultimo_ciclo?: string
+        }
+        Relationships: []
+      }
       cliente_documentos: {
         Row: {
           cliente_id: string
@@ -927,6 +1022,43 @@ export type Database = {
           p_participantes: string[]
         }
         Returns: Json
+      }
+      agenda_push_ainda_valido: {
+        Args: { p_id: string; p_token: string; p_usuario: string }
+        Returns: boolean
+      }
+      agenda_push_finalizar: {
+        Args: { p_id: string; p_resultado: string; p_token: string }
+        Returns: undefined
+      }
+      agenda_push_inscrever: {
+        Args: {
+          p_endpoint: string
+          p_p256dh: string
+          p_segredo: string
+          p_usuario: string
+        }
+        Returns: boolean
+      }
+      agenda_push_operacional: { Args: never; Returns: boolean }
+      agenda_push_registrar_ciclo: { Args: never; Returns: undefined }
+      agenda_push_reservar: {
+        Args: never
+        Returns: {
+          audiencia: boolean
+          dia_inteiro: boolean
+          endpoint: string
+          id: string
+          minutos: number
+          p256dh: string
+          segredo: string
+          token: string
+          usuario_id: string
+        }[]
+      }
+      agenda_push_situacao: {
+        Args: { p_endpoint: string; p_remover: boolean; p_usuario: string }
+        Returns: boolean
       }
       cliente_documento_caminho_valido: {
         Args: { caminho: string }
