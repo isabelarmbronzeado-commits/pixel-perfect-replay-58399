@@ -21,7 +21,7 @@ describe("Calculadora no hub", () => {
   it("exporta o resultado calculado com os dados opcionais e impede exportar valor desatualizado", async () => {
     render(<OrcamentosWorkspace />);
     expect(
-      screen.queryByRole("button", { name: "Gerar PDF do orçamento" }),
+      screen.queryByRole("button", { name: "Gerar PDF para o cliente" }),
     ).not.toBeInTheDocument();
     escolher(SERVICOS_OAB.find((s) => s.servico === "Com orientação verbal")!.id);
     fireEvent.click(screen.getByRole("button", { name: "Calcular orçamento" }));
@@ -29,21 +29,30 @@ describe("Calculadora no hub", () => {
     fireEvent.change(screen.getByLabelText("Cliente / interessado"), {
       target: { value: "Cliente fictício" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Gerar PDF do orçamento" }));
+    fireEvent.click(screen.getByRole("button", { name: "Gerar PDF para o cliente" }));
     await waitFor(() =>
       expect(pdf.baixar).toHaveBeenCalledWith(
         expect.objectContaining({
           tipo: "contratual",
+          destino: "cliente",
           identificacao: { cliente: "Cliente fictício", profissional: "", oab: "" },
+          entrada: expect.objectContaining({ base: "", percentual: "" }),
           resultado: expect.objectContaining({ sugerido: expect.any(Number) }),
         }),
       ),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Gerar memória de cálculo" })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Gerar memória de cálculo" }));
+    await waitFor(() =>
+      expect(pdf.baixar).toHaveBeenLastCalledWith(expect.objectContaining({ destino: "interno" })),
     );
     fireEvent.change(screen.getByLabelText("Horas estimadas de trabalho"), {
       target: { value: "5" },
     });
     expect(
-      screen.queryByRole("button", { name: "Gerar PDF do orçamento" }),
+      screen.queryByRole("button", { name: "Gerar PDF para o cliente" }),
     ).not.toBeInTheDocument();
   });
   it("mostra os serviços completos na página com busca, sem opções vazias, e preserva a seleção ao cancelar", () => {
@@ -70,6 +79,10 @@ describe("Calculadora no hub", () => {
     expect(
       screen.queryByLabelText("Base econômica para os percentuais (R$)"),
     ).not.toBeInTheDocument();
+    const incluir = screen.getByRole("checkbox", { name: /Incluir percentual contratual/ });
+    expect(incluir).not.toBeChecked();
+    expect(screen.queryByLabelText("Percentual contratual pretendido (%)")).toBeNull();
+    fireEvent.click(incluir);
     fireEvent.change(screen.getByLabelText("Percentual contratual pretendido (%)"), {
       target: { value: "1" },
     });
@@ -85,12 +98,11 @@ describe("Calculadora no hub", () => {
     expect(
       screen.getByText(/Critério que definiu o resultado: percentual pretendido/),
     ).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Percentual contratual pretendido (%)"), {
-      target: { value: "0" },
-    });
-    expect(
-      screen.queryByLabelText("Base econômica para os percentuais (R$)"),
-    ).not.toBeInTheDocument();
+    fireEvent.click(incluir);
+    expect(screen.queryByLabelText("Base econômica para os percentuais (R$)")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Calcular orçamento" }));
+    expect(screen.queryByText("Percentual contratual pretendido")).toBeNull();
+    expect(screen.getByText("Memória do cálculo")).toBeInTheDocument();
   });
   it("calcula o orçamento e retira o resultado anterior após alterar o preenchimento", () => {
     render(<OrcamentosWorkspace />);
