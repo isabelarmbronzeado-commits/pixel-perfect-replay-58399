@@ -2,10 +2,12 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OrcamentosWorkspace } from "./OrcamentosWorkspace";
 import { SERVICOS_OAB } from "@/lib/orcamentos";
-const pdf = vi.hoisted(() => ({ baixar: vi.fn() }));
-vi.mock("@/lib/orcamento-pdf", () => ({ baixarOrcamentoPdf: pdf.baixar }));
+const arquivos = vi.hoisted(() => ({ pdf: vi.fn(), word: vi.fn() }));
+vi.mock("@/lib/orcamento-pdf", () => ({ baixarOrcamentoPdf: arquivos.pdf }));
+vi.mock("@/lib/orcamento-word", () => ({ baixarOrcamentoWord: arquivos.word }));
 beforeEach(() => {
-  pdf.baixar.mockReset().mockResolvedValue(undefined);
+  arquivos.pdf.mockReset().mockResolvedValue(undefined);
+  arquivos.word.mockReset().mockResolvedValue(undefined);
 });
 afterEach(cleanup);
 function escolher(id: string) {
@@ -25,13 +27,13 @@ describe("Calculadora no hub", () => {
     ).not.toBeInTheDocument();
     escolher(SERVICOS_OAB.find((s) => s.servico === "Com orientação verbal")!.id);
     fireEvent.click(screen.getByRole("button", { name: "Calcular orçamento" }));
-    fireEvent.click(screen.getByText("Dados para o PDF (opcionais)"));
+    fireEvent.click(screen.getByText("Dados do orçamento (opcionais)"));
     fireEvent.change(screen.getByLabelText("Cliente / interessado"), {
       target: { value: "Cliente fictício" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Gerar PDF para o cliente" }));
     await waitFor(() =>
-      expect(pdf.baixar).toHaveBeenCalledWith(
+      expect(arquivos.pdf).toHaveBeenCalledWith(
         expect.objectContaining({
           tipo: "contratual",
           destino: "cliente",
@@ -41,12 +43,25 @@ describe("Calculadora no hub", () => {
         }),
       ),
     );
+    const editavel = screen.getByRole("button", { name: "Baixar Word editável" });
+    await waitFor(() => expect(editavel).toBeEnabled());
+    fireEvent.click(editavel);
+    await waitFor(() =>
+      expect(arquivos.word).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tipo: "contratual",
+          identificacao: expect.objectContaining({ cliente: "Cliente fictício" }),
+        }),
+      ),
+    );
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Gerar memória de cálculo" })).toBeEnabled(),
     );
     fireEvent.click(screen.getByRole("button", { name: "Gerar memória de cálculo" }));
     await waitFor(() =>
-      expect(pdf.baixar).toHaveBeenLastCalledWith(expect.objectContaining({ destino: "interno" })),
+      expect(arquivos.pdf).toHaveBeenLastCalledWith(
+        expect.objectContaining({ destino: "interno" }),
+      ),
     );
     fireEvent.change(screen.getByLabelText("Horas estimadas de trabalho"), {
       target: { value: "5" },

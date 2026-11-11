@@ -62,7 +62,7 @@ export function OrcamentosWorkspace() {
     profissional: "",
     oab: "",
   });
-  const [gerandoPdf, setGerandoPdf] = useState(false);
+  const [exportando, setExportando] = useState(false);
   const selecionado = SERVICOS_OAB.find((s) => s.id === v.servicoId);
   const usaBase = precisaBaseEconomica(v);
   const usaPercentual = usaPercentualContratual(v.percentual);
@@ -144,12 +144,12 @@ export function OrcamentosWorkspace() {
       );
     }
   }
-  async function gerarPdf(destino: DestinoPdfContratual = "cliente") {
+  async function exportar(formato: DestinoPdfContratual | "word" = "cliente") {
     const dados: DadosPdf | null =
       aba === "contratuais" && resultado && selecionado
         ? {
             tipo: "contratual",
-            destino,
+            destino: formato === "word" ? "cliente" : formato,
             entrada: { ...v, base: usaBase ? v.base : "" },
             resultado,
             servico: selecionado,
@@ -167,25 +167,30 @@ export function OrcamentosWorkspace() {
               emitidoEm: new Date(),
             }
           : null;
-    if (!dados || gerandoPdf) return;
-    setGerandoPdf(true);
+    if (!dados || exportando || (formato === "word" && dados.tipo !== "contratual")) return;
+    setExportando(true);
     try {
-      const { baixarOrcamentoPdf } = await import("@/lib/orcamento-pdf");
-      await baixarOrcamentoPdf(dados);
-      toast.success("PDF gerado. Confira os downloads do navegador.");
+      if (formato === "word" && dados.tipo === "contratual") {
+        const { baixarOrcamentoWord } = await import("@/lib/orcamento-word");
+        await baixarOrcamentoWord(dados);
+      } else {
+        const { baixarOrcamentoPdf } = await import("@/lib/orcamento-pdf");
+        await baixarOrcamentoPdf(dados);
+      }
+      toast.success("Arquivo gerado. Confira os downloads do navegador.");
     } catch (e) {
       toast.error(
-        e instanceof Error ? e.message : "Não foi possível gerar o PDF. Tente novamente.",
+        e instanceof Error ? e.message : "Não foi possível gerar o arquivo. Tente novamente.",
       );
     } finally {
-      setGerandoPdf(false);
+      setExportando(false);
     }
   }
   function exportacaoPdf() {
     return (
       <div className="space-y-3 border-t border-border pt-4">
         <details className="rounded-md border border-border p-3 text-sm">
-          <summary className="cursor-pointer font-medium">Dados para o PDF (opcionais)</summary>
+          <summary className="cursor-pointer font-medium">Dados do orçamento (opcionais)</summary>
           <div className="mt-3 space-y-3">
             <Field label="Cliente / interessado">
               <input
@@ -217,19 +222,25 @@ export function OrcamentosWorkspace() {
           </div>
         </details>
         <div className="flex flex-wrap gap-2">
-          <Button variant="copper" disabled={gerandoPdf} onClick={() => gerarPdf()}>
+          <Button variant="copper" disabled={exportando} onClick={() => exportar()}>
             <FileDown className="h-4 w-4" />
-            {gerandoPdf
-              ? "Gerando PDF…"
+            {exportando
+              ? "Gerando arquivo…"
               : aba === "contratuais"
                 ? "Gerar PDF para o cliente"
                 : "Gerar PDF da estimativa"}
           </Button>
           {aba === "contratuais" && (
-            <Button variant="outline" disabled={gerandoPdf} onClick={() => gerarPdf("interno")}>
-              <FileDown className="h-4 w-4" />
-              Gerar memória de cálculo
-            </Button>
+            <>
+              <Button variant="outline" disabled={exportando} onClick={() => exportar("word")}>
+                <FileDown className="h-4 w-4" />
+                Baixar Word editável
+              </Button>
+              <Button variant="outline" disabled={exportando} onClick={() => exportar("interno")}>
+                <FileDown className="h-4 w-4" />
+                Gerar memória de cálculo
+              </Button>
+            </>
           )}
         </div>
       </div>
