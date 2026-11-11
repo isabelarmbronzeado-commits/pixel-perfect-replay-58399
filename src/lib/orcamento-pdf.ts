@@ -1,6 +1,8 @@
-import { moeda } from "./financeiro";
+import { lerCentavos, moeda } from "./financeiro";
 import {
+  decimal100,
   precisaBaseEconomica,
+  usaPercentualContratual,
   type EntradaOrcamento,
   type Orcamento,
   type ServicoOAB,
@@ -8,8 +10,15 @@ import {
 export const AVISO_ETICO =
   "A cobrança abaixo dos mínimos aplicáveis da tabela seccional caracteriza aviltamento de honorários e pode ensejar responsabilização ético-disciplinar. Devem ser observadas as condições e exceções previstas nas normas da OAB. Fundamentos: art. 48, § 6º, do Código de Ética e Disciplina da OAB e art. 3º da Resolução OAB/PB 04/2024/CP.";
 export type IdentificacaoPdf = { cliente: string; profissional: string; oab: string };
+export type DestinoPdfContratual = "cliente" | "interno";
 export type DadosPdf = { identificacao: IdentificacaoPdf; emitidoEm: Date } & (
-  | { tipo: "contratual"; entrada: EntradaOrcamento; resultado: Orcamento; servico: ServicoOAB }
+  | {
+      tipo: "contratual";
+      destino?: DestinoPdfContratual;
+      entrada: EntradaOrcamento;
+      resultado: Orcamento;
+      servico: ServicoOAB;
+    }
   | { tipo: "sucumbencial"; base: string; tipoBase: string; percentual: string; valor: number }
 );
 type Cor = unknown;
@@ -84,6 +93,31 @@ export function carregarMotorPdf(): Promise<MotorPdf> {
   });
   return carregando;
 }
+function explicarHonorarios({
+  entrada,
+  resultado,
+  servico,
+}: Extract<DadosPdf, { tipo: "contratual" }>) {
+  const base = lerCentavos(entrada.base);
+  const formatarPercentual = (valor: number) =>
+    valor.toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + "%";
+
+  if (resultado.sugerido === resultado.piso) {
+    if (resultado.manual)
+      return "O valor segue o mínimo conferido para as condições deste serviço.";
+    if (servico.percentualMinimo && resultado.piso === resultado.pisoPercentual && base) {
+      return `O valor corresponde ao percentual mínimo de ${formatarPercentual(servico.percentualMinimo)} aplicado sobre ${moeda(base)}.`;
+    }
+    return entrada.ano === "2024"
+      ? "O valor segue o mínimo fixo indicado na tabela para este serviço."
+      : `O valor segue o mínimo fixo da tabela, atualizado pelo IPCA para ${entrada.ano}.`;
+  }
+  const percentual = decimal100(entrada.percentual, 100);
+  if (base && percentual && resultado.sugerido === resultado.percentual) {
+    return `O valor corresponde ao percentual adotado neste orçamento, de ${formatarPercentual(percentual / 100)} sobre ${moeda(base)}.`;
+  }
+  return "O valor foi calculado com base no trabalho estimado para este serviço.";
+}
 export async function montarOrcamentoPdf(dados: DadosPdf, motor: MotorPdf, logo?: Uint8Array) {
   const doc = await motor.PDFDocument.create();
   const normal = await doc.embedFont(motor.StandardFonts.Helvetica);
@@ -102,11 +136,21 @@ export async function montarOrcamentoPdf(dados: DadosPdf, motor: MotorPdf, logo?
       /* Identidade textual permanece se a imagem não estiver disponível. */
     }
   }
+  const paraCliente = dados.tipo === "contratual" && dados.destino !== "interno";
   const tipo =
-    dados.tipo === "contratual" ? "Orçamento de honorários" : "Estimativa de sucumbência";
+    dados.tipo === "sucumbencial"
+      ? "Estimativa de sucumbência"
+      : paraCliente
+        ? "Orçamento de honorários"
+        : "Memória de cálculo";
+
   doc.setTitle(`${tipo} - Bronzeado Advocacia`);
   doc.setAuthor(dados.identificacao.profissional.trim() || "Bronzeado Advocacia");
-  doc.setSubject("Memória de cálculo e referências de honorários");
+  doc.setSubject(
+    paraCliente
+      ? "Orçamento de serviços jurídicos"
+      : "Memória de cálculo e referências de honorários",
+  );
   doc.setCreationDate(dados.emitidoEm);
   const data = dados.emitidoEm.toLocaleString("pt-BR", {
     timeZone: "America/Sao_Paulo",
@@ -241,8 +285,29 @@ export async function montarOrcamentoPdf(dados: DadosPdf, motor: MotorPdf, logo?
   if (ident.profissional.trim())
     paragrafo(`Profissional responsável: ${ident.profissional.trim()}`);
   if (ident.oab.trim()) paragrafo(`Inscrição profissional informada: ${ident.oab.trim()}`);
-  if (dados.tipo === "contratual") {
+  if (paraCliente) {
+    const { servico, resultado } = dados;
+    if (resultado.alertas.length)
+      paragrafo("Estimativa preliminar, sujeita à revisão do escritório.", 10, negrito, vinho);
+    destaque("Honorários estimados", resultado.sugerido);
+    paragrafo(explicarHonorarios(dados));
+    paragrafo(
+      "Referência consultada: Tabela de Honorários da OAB/PB (Resolução nº 04/2024/CP).",
+      9,
+      normal,
+      cinza,
+    );
+    secao("Serviço");
+    paragrafo(servico.servico, 11, negrito);
+    secao("Condições do orçamento");
+    paragrafo("O escopo do serviço e a forma de pagamento serão definidos no contrato.");
+    paragrafo(
+      "Custas, tributos, deslocamentos e outras despesas não estão incluídos. Recursos e outros atos fora do escopo podem ser orçados à parte.",
+    );
+  } else if (dados.tipo === "contratual") {
     const { servico: s, entrada: v, resultado: r } = dados;
+    paragrafo("Uso interno do escritório", 10, negrito, vinho);
+    const usaPercentual = usaPercentualContratual(v.percentual);
     if (r.alertas.length)
       paragrafo(
         "SIMULAÇÃO PARA REVISÃO - confira os alertas antes de apresentar uma proposta final.",
@@ -278,16 +343,17 @@ export async function montarOrcamentoPdf(dados: DadosPdf, motor: MotorPdf, logo?
     paragrafo(
       `Trabalho previsto: ${v.horas} hora(s) x R$ ${v.valorHora} por hora x fator de complexidade ${v.complexidade}. Os fatores de complexidade são critérios de simulação do escritório.`,
     );
-    if (precisaBaseEconomica(v))
-      paragrafo(
-        `Base econômica: R$ ${v.base}. Percentual contratual pretendido: ${v.percentual}%.`,
-      );
+    if (precisaBaseEconomica(v) && v.base.trim()) paragrafo(`Base econômica: R$ ${v.base}.`);
     linhaTabela("Piso fixo de referência", moeda(r.pisoFixo));
-    linhaTabela("Percentual mínimo aplicado à base", moeda(r.pisoPercentual));
+    if (s.percentualMinimo)
+      linhaTabela("Percentual mínimo aplicado à base", moeda(r.pisoPercentual));
     linhaTabela("Horas e complexidade", moeda(r.trabalho));
-    linhaTabela("Percentual contratual pretendido", moeda(r.percentual));
+    if (usaPercentual)
+      linhaTabela(`Percentual contratual pretendido (${v.percentual}%)`, moeda(r.percentual));
     paragrafo(
-      "A estimativa considera o maior entre o piso aplicável, o trabalho e o percentual pretendido. Esses critérios não são somados.",
+      usaPercentual
+        ? "A estimativa considera o maior valor entre o piso aplicável, o trabalho e o percentual pretendido."
+        : "A estimativa considera o maior valor entre o piso aplicável e o trabalho.",
       9,
       normal,
       cinza,
@@ -324,26 +390,28 @@ export async function montarOrcamentoPdf(dados: DadosPdf, motor: MotorPdf, logo?
     );
     paragrafo(AVISO_ETICO, 9);
   }
-  secao("Fontes normativas");
-  paragrafo(
-    "Resolução OAB/PB 04/2024/CP, aprovada em 11/06/2024 e republicada em 02/12/2024: https://diario.oab.org.br/pages/materia/849341",
-    8,
-    normal,
-    cinza,
-  );
-  paragrafo(
-    "Código de Ética e Disciplina da OAB, art. 48, § 6º: https://www.oab.org.br/leisnormas/legislacao/resolucoes/02-2015",
-    8,
-    normal,
-    cinza,
-  );
-  if (dados.tipo === "sucumbencial")
+  if (!paraCliente) {
+    secao("Fontes normativas");
     paragrafo(
-      "Sucumbência: art. 85 do Código de Processo Civil. A decisão judicial e o regime do caso prevalecem.",
+      "Resolução OAB/PB 04/2024/CP, aprovada em 11/06/2024 e republicada em 02/12/2024: https://diario.oab.org.br/pages/materia/849341",
       8,
       normal,
       cinza,
     );
+    paragrafo(
+      "Código de Ética e Disciplina da OAB, art. 48, § 6º: https://www.oab.org.br/leisnormas/legislacao/resolucoes/02-2015",
+      8,
+      normal,
+      cinza,
+    );
+    if (dados.tipo === "sucumbencial")
+      paragrafo(
+        "Sucumbência: art. 85 do Código de Processo Civil. A decisão judicial e o regime do caso prevalecem.",
+        8,
+        normal,
+        cinza,
+      );
+  }
   const paginas = doc.getPages();
   paginas.forEach((p, i) => {
     p.drawLine({
@@ -384,7 +452,13 @@ export async function baixarOrcamentoPdf(dados: DadosPdf) {
   const url = URL.createObjectURL(new Blob([buffer], { type: "application/pdf" }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = `${dados.tipo === "contratual" ? "orcamento-honorarios" : "estimativa-sucumbencia"}-${dados.emitidoEm.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" })}.pdf`;
+  const nome =
+    dados.tipo === "sucumbencial"
+      ? "estimativa-sucumbencia"
+      : dados.destino === "interno"
+        ? "memoria-calculo-interna"
+        : "orcamento-honorarios";
+  a.download = `${nome}-${dados.emitidoEm.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" })}.pdf`;
   a.style.display = "none";
   document.body.appendChild(a);
   a.click();
