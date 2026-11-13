@@ -144,12 +144,15 @@ export function OrcamentosWorkspace() {
       );
     }
   }
-  async function exportar(formato: DestinoPdfContratual | "word" = "cliente") {
+  async function exportar(
+    formato: "pdf" | "word" = "pdf",
+    destino: DestinoPdfContratual = "cliente",
+  ) {
     const dados: DadosPdf | null =
       aba === "contratuais" && resultado && selecionado
         ? {
             tipo: "contratual",
-            destino: formato === "word" ? "cliente" : formato,
+            destino,
             entrada: { ...v, base: usaBase ? v.base : "" },
             resultado,
             servico: selecionado,
@@ -186,7 +189,7 @@ export function OrcamentosWorkspace() {
       setExportando(false);
     }
   }
-  function exportacaoPdf() {
+  function opcoesDeExportacao() {
     return (
       <div className="space-y-3 border-t border-border pt-4">
         <details className="rounded-md border border-border p-3 text-sm">
@@ -236,9 +239,21 @@ export function OrcamentosWorkspace() {
                 <FileDown className="h-4 w-4" />
                 Baixar Word editável
               </Button>
-              <Button variant="outline" disabled={exportando} onClick={() => exportar("interno")}>
+              <Button
+                variant="outline"
+                disabled={exportando}
+                onClick={() => exportar("pdf", "interno")}
+              >
                 <FileDown className="h-4 w-4" />
-                Gerar memória de cálculo
+                Gerar memória de cálculo em PDF
+              </Button>
+              <Button
+                variant="outline"
+                disabled={exportando}
+                onClick={() => exportar("word", "interno")}
+              >
+                <FileDown className="h-4 w-4" />
+                Baixar memória de cálculo em Word
               </Button>
             </>
           )}
@@ -630,7 +645,7 @@ export function OrcamentosWorkspace() {
                   <Copy className="h-4 w-4" />
                   Copiar resumo do cálculo
                 </Button>
-                {exportacaoPdf()}
+                {opcoesDeExportacao()}
               </div>
             ) : (
               <div className="space-y-3 py-8 text-sm text-muted-foreground">
@@ -737,7 +752,7 @@ export function OrcamentosWorkspace() {
                     <Copy className="h-4 w-4" />
                     Copiar resumo do cálculo
                   </Button>
-                  {exportacaoPdf()}
+                  {opcoesDeExportacao()}
                 </>
               ) : (
                 <p className="py-8 text-sm text-muted-foreground">

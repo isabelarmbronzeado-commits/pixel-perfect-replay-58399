@@ -55,12 +55,20 @@ describe("Calculadora no hub", () => {
       ),
     );
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Gerar memória de cálculo" })).toBeEnabled(),
+      expect(screen.getByRole("button", { name: "Gerar memória de cálculo em PDF" })).toBeEnabled(),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Gerar memória de cálculo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Gerar memória de cálculo em PDF" }));
     await waitFor(() =>
       expect(arquivos.pdf).toHaveBeenLastCalledWith(
         expect.objectContaining({ destino: "interno" }),
+      ),
+    );
+    const memoriaWord = screen.getByRole("button", { name: "Baixar memória de cálculo em Word" });
+    await waitFor(() => expect(memoriaWord).toBeEnabled());
+    fireEvent.click(memoriaWord);
+    await waitFor(() =>
+      expect(arquivos.word).toHaveBeenLastCalledWith(
+        expect.objectContaining({ tipo: "contratual", destino: "interno" }),
       ),
     );
     fireEvent.change(screen.getByLabelText("Horas estimadas de trabalho"), {
