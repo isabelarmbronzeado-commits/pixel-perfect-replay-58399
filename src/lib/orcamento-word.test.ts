@@ -64,6 +64,25 @@ describe("Orçamento editável no Word", () => {
     expect(conteudo).not.toContain("Uso interno");
   });
 
+  it("exporta a memória interna com os cálculos e sem o aviso de revisão", async () => {
+    const zip = motorWord();
+    const dados = exemploWord();
+    dados.resultado.alertas.push("Alerta de confirmação de teste");
+    const arquivo = await zip.loadAsync(
+      await montarOrcamentoWord({ ...dados, destino: "interno" }, zip),
+      { checkCRC32: true },
+    );
+    const conteudo = await arquivo.file("word/document.xml")!.async("string");
+    expect(conteudo).toContain("Memória de cálculo");
+    expect(conteudo).toContain("Uso interno do escritório");
+    expect(conteudo).toContain("Percentual mínimo aplicado à base");
+    expect(conteudo).toContain("Base econômica");
+    expect(conteudo).toContain("Horas e complexidade");
+    expect(conteudo).toContain("IPCA");
+    expect(conteudo).toContain("Fontes normativas");
+    expect(conteudo).not.toMatch(/Alerta de confirmação|Percentual contratual pretendido/);
+  });
+
   it("inclui a faixa institucional, o logotipo e a hora de emissão do PDF", async () => {
     const zip = motorWord();
     const logo = readFileSync("public/images/bronzeado-logo-transparente.png");

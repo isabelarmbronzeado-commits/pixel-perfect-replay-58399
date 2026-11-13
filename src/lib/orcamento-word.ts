@@ -1,5 +1,5 @@
 import { moeda } from "./financeiro";
-import type { DadosPdf } from "./orcamento-pdf";
+import { detalharMemoria, type DadosPdf } from "./orcamento-pdf";
 import {
   CONDICOES_ORCAMENTO,
   DESPESAS_ORCAMENTO,
@@ -131,27 +131,39 @@ export async function montarOrcamentoWord(dados: OrcamentoWord, zip: MotorZip, l
     dateStyle: "short",
     timeStyle: "short",
   });
+  const interno = dados.destino === "interno";
+  const conteudo = interno
+    ? [
+        paragrafo("Uso interno do escritório", "Detalhe"),
+        paragrafo("Valor de referência para o orçamento", "Heading1"),
+        paragrafo(moeda(resultado.sugerido), "Valor"),
+        ...detalharMemoria(dados).map((bloco) => {
+          if (bloco.tipo === "linha") return paragrafo(`${bloco.rotulo}: ${bloco.valor}`);
+          if (bloco.tipo === "secao") return paragrafo(bloco.texto, "Heading1");
+          return paragrafo(bloco.texto, bloco.tipo === "detalhe" ? "Detalhe" : "Normal");
+        }),
+      ]
+    : [
+        paragrafo("Serviço e escopo", "Heading1"),
+        paragrafo(servico.servico),
+        paragrafo("Honorários estimados", "Heading1"),
+        paragrafo(moeda(resultado.sugerido), "Valor"),
+        paragrafo(explicarHonorarios(dados)),
+        paragrafo(REFERENCIA_ORCAMENTO, "Detalhe"),
+        paragrafo("Condições e forma de pagamento", "Heading1"),
+        paragrafo(CONDICOES_ORCAMENTO),
+        paragrafo(DESPESAS_ORCAMENTO),
+      ];
   const corpo = [
     cabecalho(Boolean(logo)),
-    paragrafo("Orçamento de honorários", "Title"),
+    paragrafo(interno ? "Memória de cálculo" : "Orçamento de honorários", "Title"),
     paragrafo(`Emissão: ${data} - Horário de São Paulo`, "Detalhe"),
     ident.cliente.trim() ? paragrafo(`Cliente: ${ident.cliente.trim()}`) : "",
     ident.profissional.trim()
       ? paragrafo(`Profissional responsável: ${ident.profissional.trim()}`)
       : "",
     ident.oab.trim() ? paragrafo(`Inscrição OAB/UF: ${ident.oab.trim()}`) : "",
-    resultado.alertas.length
-      ? paragrafo("Estimativa preliminar, sujeita à revisão do escritório.", "Detalhe")
-      : "",
-    paragrafo("Serviço e escopo", "Heading1"),
-    paragrafo(servico.servico),
-    paragrafo("Honorários estimados", "Heading1"),
-    paragrafo(moeda(resultado.sugerido), "Valor"),
-    paragrafo(explicarHonorarios(dados)),
-    paragrafo(REFERENCIA_ORCAMENTO, "Detalhe"),
-    paragrafo("Condições e forma de pagamento", "Heading1"),
-    paragrafo(CONDICOES_ORCAMENTO),
-    paragrafo(DESPESAS_ORCAMENTO),
+    ...conteudo,
   ].join("");
   const arquivo = new zip();
   arquivo.file(
@@ -199,7 +211,8 @@ export async function baixarOrcamentoWord(dados: OrcamentoWord) {
   const link = document.createElement("a");
   link.href = url;
   const data = dados.emitidoEm.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-  link.download = `orcamento-honorarios-${data}.docx`;
+  const nome = dados.destino === "interno" ? "memoria-de-calculo" : "orcamento-honorarios";
+  link.download = `${nome}-${data}.docx`;
   link.style.display = "none";
   document.body.appendChild(link);
   link.click();

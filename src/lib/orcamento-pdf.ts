@@ -24,6 +24,90 @@ export type DadosPdf = { identificacao: IdentificacaoPdf; emitidoEm: Date } & (
     }
   | { tipo: "sucumbencial"; base: string; tipoBase: string; percentual: string; valor: number }
 );
+type BlocoMemoria =
+  | { tipo: "secao" | "texto" | "detalhe" | "servico"; texto: string }
+  | { tipo: "linha"; rotulo: string; valor: string };
+
+const FONTES_NORMATIVAS = [
+  "Resolução OAB/PB 04/2024/CP, aprovada em 11/06/2024 e republicada em 02/12/2024: https://diario.oab.org.br/pages/materia/849341",
+  "Código de Ética e Disciplina da OAB, art. 48, § 6º: https://www.oab.org.br/leisnormas/legislacao/resolucoes/02-2015",
+];
+
+export function detalharMemoria({
+  servico: s,
+  entrada: v,
+  resultado: r,
+}: Extract<DadosPdf, { tipo: "contratual" }>): BlocoMemoria[] {
+  const usaPercentual = usaPercentualContratual(v.percentual);
+  const blocos: BlocoMemoria[] = [
+    { tipo: "secao", texto: "Serviço e escopo de referência" },
+    { tipo: "servico", texto: s.servico },
+  ];
+  if (s.grupo) blocos.push({ tipo: "texto", texto: s.grupo });
+  blocos.push(
+    {
+      tipo: "texto",
+      texto: `${s.area}. Referência: página ${s.pagina} do arquivo da tabela OAB/PB.`,
+    },
+    { tipo: "secao", texto: "Piso de referência da OAB/PB" },
+    {
+      tipo: "linha",
+      rotulo: r.manual ? "Piso completo conferido manualmente" : "Piso considerado no cálculo",
+      valor: moeda(r.piso),
+    },
+    {
+      tipo: "detalhe",
+      texto: `Referência original (2024): ${s.valorTexto || "sem valor fixo nesta linha"}${s.percentualTexto ? `; percentual mínimo: ${s.percentualTexto}` : ""}${s.maximoTexto ? `; percentual máximo: ${s.maximoTexto}` : ""}.`,
+    },
+    {
+      tipo: "detalhe",
+      texto:
+        v.ano === "2024"
+          ? "Valores originais do PDF de 2024."
+          : `Referência calculada para ${v.ano}: recomposição anual pelo IPCA, conforme art. 14 da Resolução OAB/PB 04/2024/CP. IPCA 2024: 4,83%${v.ano === "2026" ? "; IPCA 2025: 4,26%" : ""}. Arredondamento anual em centavos. Não se trata de nova tabela publicada pela OAB.`,
+    },
+    { tipo: "secao", texto: "Memória do orçamento" },
+    {
+      tipo: "texto",
+      texto: `Trabalho previsto: ${v.horas} hora(s) x R$ ${v.valorHora} por hora x fator de complexidade ${v.complexidade}. Os fatores de complexidade são critérios de simulação do escritório.`,
+    },
+  );
+  if (precisaBaseEconomica(v) && v.base.trim())
+    blocos.push({ tipo: "texto", texto: `Base econômica: R$ ${v.base}.` });
+  blocos.push({ tipo: "linha", rotulo: "Piso fixo de referência", valor: moeda(r.pisoFixo) });
+  if (s.percentualMinimo)
+    blocos.push({
+      tipo: "linha",
+      rotulo: "Percentual mínimo aplicado à base",
+      valor: moeda(r.pisoPercentual),
+    });
+  blocos.push({ tipo: "linha", rotulo: "Horas e complexidade", valor: moeda(r.trabalho) });
+  if (usaPercentual)
+    blocos.push({
+      tipo: "linha",
+      rotulo: `Percentual contratual pretendido (${v.percentual}%)`,
+      valor: moeda(r.percentual),
+    });
+  blocos.push(
+    {
+      tipo: "detalhe",
+      texto: usaPercentual
+        ? "A estimativa considera o maior valor entre o piso aplicável, o trabalho e o percentual pretendido."
+        : "A estimativa considera o maior valor entre o piso aplicável e o trabalho.",
+    },
+    { tipo: "secao", texto: "Honorários mínimos e ética profissional" },
+    { tipo: "detalhe", texto: AVISO_ETICO },
+    { tipo: "secao", texto: "Condições do orçamento" },
+    {
+      tipo: "detalhe",
+      texto:
+        "Estimativa sujeita à definição do escopo e à formalização contratual. Custas, tributos, deslocamentos e demais despesas não estão incluídos. Recursos, incidentes ou atos não abrangidos podem exigir contratação própria. Este documento não é recibo, contrato assinado nem confirmação de recebimento.",
+    },
+    { tipo: "secao", texto: "Fontes normativas" },
+    ...FONTES_NORMATIVAS.map((texto) => ({ tipo: "detalhe" as const, texto })),
+  );
+  return blocos;
+}
 type Cor = unknown;
 type Fonte = { widthOfTextAtSize: (texto: string, size: number) => number };
 type Imagem = { width: number; height: number };
@@ -265,8 +349,6 @@ export async function montarOrcamentoPdf(dados: DadosPdf, motor: MotorPdf, logo?
   if (ident.oab.trim()) paragrafo(`Inscrição profissional informada: ${ident.oab.trim()}`);
   if (paraCliente) {
     const { servico, resultado } = dados;
-    if (resultado.alertas.length)
-      paragrafo("Estimativa preliminar, sujeita à revisão do escritório.", 10, negrito, vinho);
     destaque("Honorários estimados", resultado.sugerido);
     paragrafo(explicarHonorarios(dados));
     paragrafo(REFERENCIA_ORCAMENTO, 9, normal, cinza);
@@ -276,72 +358,27 @@ export async function montarOrcamentoPdf(dados: DadosPdf, motor: MotorPdf, logo?
     paragrafo(CONDICOES_ORCAMENTO);
     paragrafo(DESPESAS_ORCAMENTO);
   } else if (dados.tipo === "contratual") {
-    const { servico: s, entrada: v, resultado: r } = dados;
     paragrafo("Uso interno do escritório", 10, negrito, vinho);
-    const usaPercentual = usaPercentualContratual(v.percentual);
-    if (r.alertas.length)
-      paragrafo(
-        "SIMULAÇÃO PARA REVISÃO - confira os alertas antes de apresentar uma proposta final.",
-        10,
-        negrito,
-        vinho,
-      );
-    destaque("Valor de referência para o orçamento", r.sugerido);
-    secao("Serviço e escopo de referência");
-    paragrafo(s.servico, 11, negrito);
-    if (s.grupo) paragrafo(s.grupo);
-    paragrafo(`${s.area}. Referência: página ${s.pagina} do arquivo da tabela OAB/PB.`);
-    secao("Piso de referência da OAB/PB");
-    linhaTabela(
-      r.manual ? "Piso completo conferido manualmente" : "Piso considerado no cálculo",
-      moeda(r.piso),
-    );
-    paragrafo(
-      `Referência original (2024): ${s.valorTexto || "sem valor fixo nesta linha"}${s.percentualTexto ? `; percentual mínimo: ${s.percentualTexto}` : ""}${s.maximoTexto ? `; percentual máximo: ${s.maximoTexto}` : ""}.`,
-      9,
-      normal,
-      cinza,
-    );
-    paragrafo(
-      v.ano === "2024"
-        ? "Valores originais do PDF de 2024."
-        : `Referência calculada para ${v.ano}: recomposição anual pelo IPCA, conforme art. 14 da Resolução OAB/PB 04/2024/CP. IPCA 2024: 4,83%${v.ano === "2026" ? "; IPCA 2025: 4,26%" : ""}. Arredondamento anual em centavos. Não se trata de nova tabela publicada pela OAB.`,
-      9,
-      normal,
-      cinza,
-    );
-    secao("Memória do orçamento");
-    paragrafo(
-      `Trabalho previsto: ${v.horas} hora(s) x R$ ${v.valorHora} por hora x fator de complexidade ${v.complexidade}. Os fatores de complexidade são critérios de simulação do escritório.`,
-    );
-    if (precisaBaseEconomica(v) && v.base.trim()) paragrafo(`Base econômica: R$ ${v.base}.`);
-    linhaTabela("Piso fixo de referência", moeda(r.pisoFixo));
-    if (s.percentualMinimo)
-      linhaTabela("Percentual mínimo aplicado à base", moeda(r.pisoPercentual));
-    linhaTabela("Horas e complexidade", moeda(r.trabalho));
-    if (usaPercentual)
-      linhaTabela(`Percentual contratual pretendido (${v.percentual}%)`, moeda(r.percentual));
-    paragrafo(
-      usaPercentual
-        ? "A estimativa considera o maior valor entre o piso aplicável, o trabalho e o percentual pretendido."
-        : "A estimativa considera o maior valor entre o piso aplicável e o trabalho.",
-      9,
-      normal,
-      cinza,
-    );
-    if (r.alertas.length) {
-      secao("Pontos que exigem revisão");
-      r.alertas.forEach((a) => paragrafo(`- ${a}`, 9, normal, vinho));
+    destaque("Valor de referência para o orçamento", dados.resultado.sugerido);
+    for (const bloco of detalharMemoria(dados)) {
+      switch (bloco.tipo) {
+        case "secao":
+          secao(bloco.texto);
+          break;
+        case "linha":
+          linhaTabela(bloco.rotulo, bloco.valor);
+          break;
+        case "detalhe":
+          paragrafo(bloco.texto, 9, normal, cinza);
+          break;
+        case "servico":
+          paragrafo(bloco.texto, 11, negrito);
+          break;
+        case "texto":
+          paragrafo(bloco.texto);
+          break;
+      }
     }
-    secao("Honorários mínimos e ética profissional");
-    paragrafo(AVISO_ETICO, 9);
-    secao("Condições do orçamento");
-    paragrafo(
-      "Estimativa sujeita à definição do escopo e à formalização contratual. Custas, tributos, deslocamentos e demais despesas não estão incluídos. Recursos, incidentes ou atos não abrangidos podem exigir contratação própria. Este documento não é recibo, contrato assinado nem confirmação de recebimento.",
-      9,
-      normal,
-      cinza,
-    );
   } else {
     destaque("Honorários sucumbenciais estimados - valor bruto", dados.valor);
     secao("Base e percentual informados");
@@ -361,27 +398,15 @@ export async function montarOrcamentoPdf(dados: DadosPdf, motor: MotorPdf, logo?
     );
     paragrafo(AVISO_ETICO, 9);
   }
-  if (!paraCliente) {
+  if (dados.tipo === "sucumbencial") {
     secao("Fontes normativas");
+    for (const fonte of FONTES_NORMATIVAS) paragrafo(fonte, 8, normal, cinza);
     paragrafo(
-      "Resolução OAB/PB 04/2024/CP, aprovada em 11/06/2024 e republicada em 02/12/2024: https://diario.oab.org.br/pages/materia/849341",
+      "Sucumbência: art. 85 do Código de Processo Civil. A decisão judicial e o regime do caso prevalecem.",
       8,
       normal,
       cinza,
     );
-    paragrafo(
-      "Código de Ética e Disciplina da OAB, art. 48, § 6º: https://www.oab.org.br/leisnormas/legislacao/resolucoes/02-2015",
-      8,
-      normal,
-      cinza,
-    );
-    if (dados.tipo === "sucumbencial")
-      paragrafo(
-        "Sucumbência: art. 85 do Código de Processo Civil. A decisão judicial e o regime do caso prevalecem.",
-        8,
-        normal,
-        cinza,
-      );
   }
   const paginas = doc.getPages();
   paginas.forEach((p, i) => {

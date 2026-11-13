@@ -94,16 +94,32 @@ describe("PDF do orçamento", () => {
     expect(textos.join(" ")).toContain("Base econômica: R$ 10.000,00");
     expect(textos.join(" ")).toContain("Percentual contratual pretendido (20%)");
     textos.length = 0;
+    const resultadoComAlertas = {
+      ...calcularOrcamento(comPercentual),
+      alertas: ["Alerta de confirmação de teste"],
+    };
+    await montarOrcamentoPdf(
+      { ...modelo, destino: "interno", entrada: comPercentual, resultado: resultadoComAlertas },
+      comCaptura,
+    );
+    expect(textos.join(" ")).toContain("Uso interno do escritório");
+    expect(textos.join(" ")).not.toMatch(
+      /SIMULAÇÃO PARA REVISÃO|Pontos que exigem revisão|Alerta de confirmação/,
+    );
+    textos.length = 0;
     const cliente = await montarOrcamentoPdf(
       {
         ...modelo,
         destino: "cliente",
         entrada: comPercentual,
-        resultado: calcularOrcamento(comPercentual),
+        resultado: resultadoComAlertas,
       },
       comCaptura,
     );
     expect(textos.join(" ")).toContain("Honorários estimados");
+    expect(textos.join(" ")).not.toMatch(
+      /sujeita à revisão do escritório|confira os alertas|Alerta de confirmação/,
+    );
     expect(textos.join(" ")).toContain("Tabela de Honorários da OAB/PB");
     expect(textos.join(" ")).toMatch(
       /percentual adotado neste orçamento, de 20% sobre R\$ 10\.000,00/,
@@ -155,7 +171,7 @@ describe("PDF do orçamento", () => {
       expect(textos.join(" ")).toContain("Tabela de Honorários da OAB/PB");
     }
   });
-  it("pagina descrições longas, fontes e alertas sem truncar o documento", async () => {
+  it("pagina descrições longas e fontes sem truncar o documento", async () => {
     const m = motor();
     const bytes = await montarOrcamentoPdf(exemploPdf(true), m);
     expect((await m.PDFDocument.load(bytes)).getPageCount()).toBeGreaterThan(1);
