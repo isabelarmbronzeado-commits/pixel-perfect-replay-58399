@@ -1,5 +1,6 @@
 import { LogoEscritorio } from "./LogoEscritorio";
 import { ThemeToggle } from "./ThemeToggle";
+import { NotificacoesSino } from "./NotificacoesSino";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,7 +16,6 @@ import {
   Archive,
   Settings,
   Search,
-  Bell,
   Menu,
   X,
   LogOut,
@@ -123,12 +123,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             />
           </label>
           <ThemeToggle />
-          <button
-            aria-label="Notificações"
-            className="relative rounded-md p-2 text-muted-foreground hover:bg-muted"
-          >
-            <Bell className="h-5 w-5" />
-          </button>
+          <NotificacoesSino />
           <div className="flex items-center gap-2 border-l border-border pl-3">
             <Link
               to="/perfil"
