@@ -1,4 +1,5 @@
 import { LogoEscritorio } from "./LogoEscritorio";
+import { NotificacoesHub } from "./NotificacoesHub";
 import { ThemeToggle } from "./ThemeToggle";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -15,7 +16,6 @@ import {
   Archive,
   Settings,
   Search,
-  Bell,
   Menu,
   X,
   LogOut,
@@ -42,6 +42,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   async function signOut() {
     await qc.cancelQueries();
     qc.clear();
+    try {
+      const { cancelarAgendaPushNesteDispositivo } = await import("@/lib/agenda-push.browser");
+      await cancelarAgendaPushNesteDispositivo();
+    } catch {
+      // Mesmo se o dispositivo estiver sem rede, a pessoa pode encerrar a sessão.
+    }
     await supabase.auth.signOut();
     navigate({ to: "/auth", replace: true });
   }
@@ -117,12 +123,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             />
           </label>
           <ThemeToggle />
-          <button
-            aria-label="Notificações"
-            className="relative rounded-md p-2 text-muted-foreground hover:bg-muted"
-          >
-            <Bell className="h-5 w-5" />
-          </button>
+          {p?.id && <NotificacoesHub key={p.id} usuarioId={p.id} />}
           <div className="flex items-center gap-2 border-l border-border pl-3">
             <Link
               to="/perfil"

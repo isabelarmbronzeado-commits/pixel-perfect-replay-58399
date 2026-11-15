@@ -1,3 +1,6 @@
+import { useProfile } from "@/hooks/use-profile";
+import { podeEditarRegistro } from "@/lib/acesso-privado";
+import { StatusBadge } from "@/components/hub/StatusBadge";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArchiveRestore, Eye, Pencil, Plus, Scale } from "lucide-react";
@@ -23,11 +26,14 @@ export function ProcessosWorkspace({
   arquivados = false,
   dashboard = false,
   initialId,
+  onCloseInitial,
 }: {
   arquivados?: boolean;
   dashboard?: boolean;
   initialId?: string | undefined;
+  onCloseInitial?: () => void;
 }) {
+  const perfil = useProfile();
   const qc = useQueryClient();
   const q = useProcessos();
   const prazos = usePrazos();
@@ -37,6 +43,10 @@ export function ProcessosWorkspace({
   useEffect(() => {
     setAberto(initialId ?? null);
   }, [initialId]);
+  function fecharProcesso() {
+    if (aberto && aberto === initialId) onCloseInitial?.();
+    setAberto(null);
+  }
   const detalhes = q.data?.find((p) => p.id === aberto);
   const registros = q.data ?? [];
   const proximosPrazos = new Map<string, NonNullable<typeof prazos.data>[number]>();
@@ -256,7 +266,7 @@ export function ProcessosWorkspace({
                       {p.profiles?.nome_completo || p.profiles?.email || "Não definido"}
                     </td>
                     <td className="px-2 py-3">
-                      <span className="rounded bg-muted px-2 py-1 text-xs">{STATUS[p.status]}</span>
+                      <StatusBadge status={p.status}>{STATUS[p.status]}</StatusBadge>
                     </td>
                     <td className="px-2 py-3 text-xs">
                       {prazos.isError ? (
@@ -289,6 +299,7 @@ export function ProcessosWorkspace({
                         </Button>
                         <Button
                           variant="outline"
+                          disabled={!podeEditarRegistro(p, perfil.data?.profile?.id)}
                           aria-label={`Editar ${p.titulo}`}
                           onClick={() => {
                             setAberto(null);
@@ -300,7 +311,9 @@ export function ProcessosWorkspace({
                         {estaArquivado(p) && (
                           <Button
                             variant="outline"
-                            disabled={reabrir.isPending}
+                            disabled={
+                              reabrir.isPending || !podeEditarRegistro(p, perfil.data?.profile?.id)
+                            }
                             aria-label={`Reabrir ${p.titulo}`}
                             onClick={() =>
                               window.confirm(
@@ -338,9 +351,9 @@ export function ProcessosWorkspace({
         <ProcessoDetalhes
           key={detalhes.id}
           processo={detalhes}
-          onClose={() => setAberto(null)}
+          onClose={fecharProcesso}
           onEdit={() => {
-            setAberto(null);
+            fecharProcesso();
             setEditor({ processo: detalhes });
           }}
         />
