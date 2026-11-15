@@ -15,3 +15,5 @@
 - All app pages live under src/routes/_authenticated/ (no public pages except /auth and /reset-password); public signup is disabled and users are created by an admin. Why: internal invite-only office tool.
 - Roles live in public.user_roles (app_role: admin, advogado) checked via has_role(); the first created user becomes admin by trigger, later ones advogado. Why: avoid privilege escalation and allow future invites.
 - Managed agenda reminder jobs use /api/public/cron/agenda-notificacoes with authenticateCronRequest before the existing sender; preserve the legacy /api/cron route. Why: native schedules require the public callback prefix without weakening Hub authentication.
+
+- All pop-up alerts flow through hub_notificacoes: the cron sender (hub_push_reservar) creates appointment reminders there and pushes every new unread notice to each registered device; push payloads carry no titles or client names. Why: one source for bell and pop-ups, and lock screens must not expose client data.

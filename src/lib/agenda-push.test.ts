@@ -8,7 +8,7 @@ import {
 } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { requisicaoPush } from "./agenda-push.server";
-import { urlPush } from "./agenda-push";
+import { conteudoPush, urlPush, validadePush, type EnvioAgendaPush } from "./agenda-push";
 
 describe("Notificações de compromissos", () => {
   it("cifra a mensagem para o dispositivo e assina o pedido para o serviço de push", async () => {
@@ -31,6 +31,10 @@ describe("Notificações de compromissos", () => {
         endpoint: "https://fcm.googleapis.com/fcm/send/teste",
         p256dh: devicePub.toString("base64url"),
         segredo: auth.toString("base64url"),
+        notificacao_id: tag,
+        tipo: "lembrete",
+        assunto: "compromisso",
+        alvo: "20000000-0000-4000-8000-000000000002",
         audiencia: true,
         dia_inteiro: false,
         minutos: 30,
@@ -84,10 +88,40 @@ describe("Notificações de compromissos", () => {
     expect(payload.at(-1)).toBe(2);
     expect(JSON.parse(payload.subarray(0, -1).toString())).toEqual({
       tag,
+      tipo: "lembrete",
+      assunto: "compromisso",
+      alvo: "20000000-0000-4000-8000-000000000002",
       audiencia: true,
       diaInteiro: false,
       minutos: 30,
     });
+  });
+
+  it("o pedido ao serviço de push não usa opções que o servidor rejeita", async () => {
+    const servidor = createECDH("prime256v1");
+    const publica = servidor.generateKeys();
+    const dispositivo = createECDH("prime256v1");
+    const req = await requisicaoPush(envio({ endpoint: "https://web.push.apple.com/x", p256dh: dispositivo.generateKeys().toString("base64url") }), {
+      publica: publica.toString("base64url"),
+      privada: servidor.getPrivateKey().toString("base64url"),
+      contato: "mailto:teste@example.com",
+    });
+    expect(req?.init.redirect).toBe("manual");
+  });
+
+  it("o alerta não leva título nem nome de cliente para a tela bloqueada", () => {
+    const c = conteudoPush(envio({ tipo: "adicao", assunto: "processo" }));
+    expect(Object.keys(c).sort()).toEqual(
+      ["alvo", "assunto", "audiencia", "diaInteiro", "minutos", "tag", "tipo"].sort(),
+    );
+    expect(c.tipo).toBe("adicao");
+    expect(c.assunto).toBe("processo");
+  });
+
+  it("o lembrete de 30 minutos continua válido até o compromisso começar", () => {
+    expect(validadePush(envio({ tipo: "lembrete", minutos: 30 }))).toBe(1800);
+    expect(validadePush(envio({ tipo: "lembrete", minutos: 0 }))).toBe(60);
+    expect(validadePush(envio({ tipo: "adicao", minutos: 0 }))).toBe(43200);
   });
 
   it("só aceita serviços reconhecidos de notificação por HTTPS", () => {
@@ -97,3 +131,22 @@ describe("Notificações de compromissos", () => {
     expect(urlPush("http://fcm.googleapis.com/teste")).toBeNull();
   });
 });
+
+function envio(extra: Partial<EnvioAgendaPush> = {}): EnvioAgendaPush {
+  return {
+    id: "10000000-0000-4000-8000-000000000001",
+    token: "t",
+    usuario_id: "u",
+    endpoint: "https://fcm.googleapis.com/fcm/send/x",
+    p256dh: "",
+    segredo: randomBytes(16).toString("base64url"),
+    notificacao_id: "10000000-0000-4000-8000-000000000003",
+    tipo: "lembrete",
+    assunto: "compromisso",
+    alvo: "20000000-0000-4000-8000-000000000002",
+    audiencia: false,
+    dia_inteiro: false,
+    minutos: 30,
+    ...extra,
+  };
+}

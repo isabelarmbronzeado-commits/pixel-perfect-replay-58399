@@ -634,31 +634,37 @@ export type Database = {
       }
       hub_notificacoes: {
         Row: {
-          autor_nome: string
+          autor_nome: string | null
           compromisso_id: string | null
           criada_em: string
           destinatario_id: string
           id: string
+          inicio: string | null
           lida_em: string | null
           processo_id: string | null
+          tipo: string
         }
         Insert: {
-          autor_nome: string
+          autor_nome?: string | null
           compromisso_id?: string | null
           criada_em?: string
           destinatario_id: string
           id?: string
+          inicio?: string | null
           lida_em?: string | null
           processo_id?: string | null
+          tipo?: string
         }
         Update: {
-          autor_nome?: string
+          autor_nome?: string | null
           compromisso_id?: string | null
           criada_em?: string
           destinatario_id?: string
           id?: string
+          inicio?: string | null
           lida_em?: string | null
           processo_id?: string | null
+          tipo?: string
         }
         Relationships: [
           {
@@ -681,6 +687,51 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "processo_participantes"
             referencedColumns: ["processo_id", "usuario_id"]
+          },
+        ]
+      }
+      hub_push_envios: {
+        Row: {
+          concluido: boolean
+          dispositivo_id: string
+          id: string
+          notificacao_id: string
+          retentar_em: string
+          tentativas: number
+          token: string
+        }
+        Insert: {
+          concluido?: boolean
+          dispositivo_id: string
+          id?: string
+          notificacao_id: string
+          retentar_em: string
+          tentativas?: number
+          token: string
+        }
+        Update: {
+          concluido?: boolean
+          dispositivo_id?: string
+          id?: string
+          notificacao_id?: string
+          retentar_em?: string
+          tentativas?: number
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hub_push_envios_dispositivo_id_fkey"
+            columns: ["dispositivo_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_push_dispositivos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hub_push_envios_notificacao_id_fkey"
+            columns: ["notificacao_id"]
+            isOneToOne: false
+            referencedRelation: "hub_notificacoes"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -1220,10 +1271,13 @@ export type Database = {
           autor_nome: string
           compromisso_id: string
           criada_em: string
+          dia_inteiro: boolean
           id: string
+          inicio: string
           lida_em: string
           nao_lidas: number
           processo_id: string
+          tipo: string
           titulo: string
         }[]
       }
@@ -1233,6 +1287,32 @@ export type Database = {
       }
       hub_pode_financeiro: { Args: { registro: string }; Returns: boolean }
       hub_pode_processo: { Args: { registro: string }; Returns: boolean }
+      hub_push_ainda_valido: {
+        Args: { p_id: string; p_token: string; p_usuario: string }
+        Returns: boolean
+      }
+      hub_push_finalizar: {
+        Args: { p_id: string; p_resultado: string; p_token: string }
+        Returns: undefined
+      }
+      hub_push_reservar: {
+        Args: never
+        Returns: {
+          alvo: string
+          assunto: string
+          audiencia: boolean
+          dia_inteiro: boolean
+          endpoint: string
+          id: string
+          minutos: number
+          notificacao_id: string
+          p256dh: string
+          segredo: string
+          tipo: string
+          token: string
+          usuario_id: string
+        }[]
+      }
       is_active_member: { Args: { _user_id: string }; Returns: boolean }
       salvar_processo_compartilhado: {
         Args: {

@@ -16,6 +16,9 @@ const n = (id: string, extra: Partial<Notificacao> = {}): Notificacao => ({
   criada_em: "2026-11-15T12:00:00Z",
   lida_em: null as unknown as string,
   nao_lidas: 1,
+  tipo: "adicao",
+  inicio: null as unknown as string,
+  dia_inteiro: false,
   ...extra,
 });
 
@@ -40,5 +43,19 @@ describe("notificações do sininho", () => {
     expect(
       textoNotificacao(n("b", { processo_id: null as unknown as string, compromisso_id: "c1", titulo: "Audiência" })),
     ).toBe("Alexandre Gomes adicionou você ao compromisso “Audiência”");
+  });
+
+  it("lembrete de compromisso aparece no sininho com o horário de São Paulo", () => {
+    const l = n("l", {
+      processo_id: null as unknown as string,
+      compromisso_id: "c1",
+      tipo: "lembrete",
+      titulo: "Audiência TRT",
+      inicio: "2026-11-16T17:00:00Z",
+    });
+    expect(textoNotificacao(l)).toBe("Lembrete: “Audiência TRT” começa às 14:00");
+    expect(textoNotificacao({ ...l, dia_inteiro: true })).toBe(
+      "Lembrete: “Audiência TRT” é hoje (dia inteiro)",
+    );
   });
 });

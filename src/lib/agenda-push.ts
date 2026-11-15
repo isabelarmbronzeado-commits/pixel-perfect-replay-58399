@@ -1,17 +1,32 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 
-export type EnvioAgendaPush = {
-  id: string;
-  token: string;
-  usuario_id: string;
-  endpoint: string;
-  p256dh: string;
-  segredo: string;
-  audiencia: boolean;
-  dia_inteiro: boolean;
-  minutos: number;
-};
+/** Um alerta pop-up reservado para um aparelho (inclusão em processo/compromisso ou lembrete). */
+export type EnvioAgendaPush =
+  Database["public"]["Functions"]["hub_push_reservar"]["Returns"][number];
+
+/**
+ * Conteúdo cifrado enviado ao aparelho. Não leva títulos nem nomes de clientes:
+ * a tela bloqueada mostra só o tipo do aviso; os detalhes ficam no Hub.
+ */
+export function conteudoPush(envio: EnvioAgendaPush) {
+  return {
+    tag: envio.notificacao_id,
+    tipo: envio.tipo === "lembrete" ? "lembrete" : "adicao",
+    assunto: envio.assunto === "processo" ? "processo" : "compromisso",
+    alvo: envio.alvo,
+    audiencia: envio.audiencia,
+    diaInteiro: envio.dia_inteiro,
+    minutos: envio.minutos,
+  } as const;
+}
+
+/** Validade no serviço de push: lembrete até a hora do compromisso; inclusão por 12 h. */
+export function validadePush(envio: EnvioAgendaPush) {
+  if (envio.tipo !== "lembrete") return 43200;
+  if (envio.dia_inteiro) return 3600;
+  return Math.max(60, envio.minutos * 60);
+}
 
 type NotificacaoBanco = Omit<Database, "public"> & {
   public: Omit<Database["public"], "Functions"> & {

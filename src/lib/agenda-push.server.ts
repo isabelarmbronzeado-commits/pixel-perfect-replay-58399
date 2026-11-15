@@ -1,4 +1,10 @@
-import { bancoAgendaPush, urlPush, type EnvioAgendaPush } from "./agenda-push";
+import {
+  bancoAgendaPush,
+  conteudoPush,
+  urlPush,
+  validadePush,
+  type EnvioAgendaPush,
+} from "./agenda-push";
 
 const utf8 = new TextEncoder();
 const b64 = (v: Uint8Array) => Buffer.from(v).toString("base64url");
@@ -119,14 +125,7 @@ export async function requisicaoPush(envio: EnvioAgendaPush, conf: ConfigPush) {
   const material = await derivar(ikm, sal, utf8.encode("Content-Encoding: aes128gcm\0"), 128);
   const nonce = await derivar(ikm, sal, utf8.encode("Content-Encoding: nonce\0"), 96);
   const chave = await crypto.subtle.importKey("raw", material, "AES-GCM", false, ["encrypt"]);
-  const payload = utf8.encode(
-    JSON.stringify({
-      tag: envio.id,
-      audiencia: envio.audiencia,
-      diaInteiro: envio.dia_inteiro,
-      minutos: envio.minutos,
-    }),
-  );
+  const payload = utf8.encode(JSON.stringify(conteudoPush(envio)));
   const cifrado = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv: nonce },
     chave,
@@ -138,12 +137,13 @@ export async function requisicaoPush(envio: EnvioAgendaPush, conf: ConfigPush) {
     url,
     init: {
       method: "POST",
-      redirect: "error",
+      // O runtime do servidor rejeita redirect:"error"; um redirecionamento vira falha (não ok).
+      redirect: "manual",
       headers: {
         Authorization: `vapid t=${jwt}.${b64(new Uint8Array(assinatura))}, k=${conf.publica}`,
         "Content-Encoding": "aes128gcm",
         "Content-Type": "application/octet-stream",
-        TTL: envio.minutos === 0 ? "30" : "60",
+        TTL: String(validadePush(envio)),
         Urgency: "high",
       },
       body: juntar(
@@ -162,9 +162,10 @@ export async function enviarLembretesAgenda() {
   if (!conf) return new Response("Notificações aguardam configuração.", { status: 503 });
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const banco = bancoAgendaPush(supabaseAdmin);
-  const { data, error } = await banco.rpc("agenda_push_reservar", {});
+  const { data, error } = await banco.rpc("hub_push_reservar");
   if (error) return new Response("Não foi possível consultar lembretes.", { status: 503 });
   let falhas = 0;
+  let enviados = 0;
   let autenticacaoRecusada = false;
   const envios = data ?? [];
   for (let i = 0; i < envios.length; i += 10) {
@@ -174,7 +175,7 @@ export async function enviarLembretesAgenda() {
         try {
           const req = await requisicaoPush(envio, conf);
           if (req) {
-            const validade = await banco.rpc("agenda_push_ainda_valido", {
+            const validade = await banco.rpc("hub_push_ainda_valido", {
               p_id: envio.id,
               p_token: envio.token,
               p_usuario: envio.usuario_id,
@@ -183,7 +184,10 @@ export async function enviarLembretesAgenda() {
             if (!validade.data || validade.error) return;
             const r = await fetch(req.url, { ...req.init, signal: AbortSignal.timeout(6500) });
             void r.body?.cancel().catch(() => {});
-            if (r.ok) resultado = "enviado";
+            if (r.ok) {
+              resultado = "enviado";
+              enviados++;
+            }
             else if (r.status === 404 || r.status === 410) resultado = "expirado";
             else if (r.status === 401 || r.status === 403 || r.status === 429 || r.status >= 500) {
               falhas++;
@@ -191,11 +195,12 @@ export async function enviarLembretesAgenda() {
               return;
             }
           }
-        } catch {
+        } catch (e) {
+          console.warn("[alertas] falha ao enviar", e instanceof Error ? e.name : "erro");
           falhas++;
           return;
         }
-        const { error: erro } = await banco.rpc("agenda_push_finalizar", {
+        const { error: erro } = await banco.rpc("hub_push_finalizar", {
           p_id: envio.id,
           p_token: envio.token,
           p_resultado: resultado,
@@ -208,5 +213,5 @@ export async function enviarLembretesAgenda() {
     const { error: erro } = await banco.rpc("agenda_push_registrar_ciclo", {});
     if (erro) return new Response("Não foi possível registrar o envio.", { status: 503 });
   }
-  return Response.json({ verificados: envios.length, falhas }, { status: falhas ? 503 : 200 });
+  return Response.json({ verificados: envios.length, enviados, falhas }, { status: falhas ? 503 : 200 });
 }

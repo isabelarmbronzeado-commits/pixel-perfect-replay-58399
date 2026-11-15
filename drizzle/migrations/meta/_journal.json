@@ -57,6 +57,13 @@
       "when": 1794339331793,
       "tag": "0007_admin_membros_uf_texto",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1794753775563,
+      "tag": "0008_alertas_popup_e_lembretes_no_sino",
+      "breakpoints": true
     }
   ]
 }

@@ -24,9 +24,21 @@ export function notificacoesVisiveis(
 
 export const contarNaoLidas = (lista: Notificacao[]) => lista.filter((n) => !n.lida_em).length;
 
+const horaSP = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: "America/Sao_Paulo",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+export const ehLembrete = (n: Notificacao) => n.tipo === "lembrete";
+
 export function textoNotificacao(n: Notificacao) {
   const autor = n.autor_nome?.trim() || "Um colega";
   const titulo = n.titulo?.trim() || "sem título";
+  if (ehLembrete(n)) {
+    if (n.dia_inteiro || !n.inicio) return `Lembrete: “${titulo}” é hoje (dia inteiro)`;
+    return `Lembrete: “${titulo}” começa às ${horaSP.format(new Date(n.inicio))}`;
+  }
   return n.processo_id
     ? `${autor} adicionou você ao processo “${titulo}”`
     : `${autor} adicionou você ao compromisso “${titulo}”`;

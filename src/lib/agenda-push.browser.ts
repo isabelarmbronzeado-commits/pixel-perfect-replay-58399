@@ -12,7 +12,7 @@ export function suportaAgendaPush() {
 
 export async function cancelarAgendaPushNesteDispositivo() {
   if (!suportaAgendaPush()) return;
-  const registro = await navigator.serviceWorker.getRegistration("/agenda");
+  const registro = await navigator.serviceWorker.getRegistration("/");
   if (
     new URL(registro?.active?.scriptURL ?? "/sem-worker", location.origin).pathname !==
     "/agenda-push.js"
