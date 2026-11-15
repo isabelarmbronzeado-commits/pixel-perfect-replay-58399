@@ -632,6 +632,58 @@ export type Database = {
           },
         ]
       }
+      hub_notificacoes: {
+        Row: {
+          autor_nome: string
+          compromisso_id: string | null
+          criada_em: string
+          destinatario_id: string
+          id: string
+          lida_em: string | null
+          processo_id: string | null
+        }
+        Insert: {
+          autor_nome: string
+          compromisso_id?: string | null
+          criada_em?: string
+          destinatario_id: string
+          id?: string
+          lida_em?: string | null
+          processo_id?: string | null
+        }
+        Update: {
+          autor_nome?: string
+          compromisso_id?: string | null
+          criada_em?: string
+          destinatario_id?: string
+          id?: string
+          lida_em?: string | null
+          processo_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hub_notificacoes_compromisso_id_fkey"
+            columns: ["compromisso_id"]
+            isOneToOne: false
+            referencedRelation: "compromissos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hub_notificacoes_destinatario_id_fkey"
+            columns: ["destinatario_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hub_notificacoes_processo_id_destinatario_id_fkey"
+            columns: ["processo_id", "destinatario_id"]
+            isOneToOne: false
+            referencedRelation: "processo_participantes"
+            referencedColumns: ["processo_id", "usuario_id"]
+          },
+        ]
+      }
       prazos: {
         Row: {
           concluido_em: string | null
@@ -1162,6 +1214,19 @@ export type Database = {
       }
       hub_exigir_google: { Args: never; Returns: undefined }
       hub_google_permitido: { Args: never; Returns: boolean }
+      hub_listar_notificacoes: {
+        Args: never
+        Returns: {
+          autor_nome: string
+          compromisso_id: string
+          criada_em: string
+          id: string
+          lida_em: string
+          nao_lidas: number
+          processo_id: string
+          titulo: string
+        }[]
+      }
       hub_pode_arquivo: {
         Args: { bucket: string; caminho: string; escrita: boolean }
         Returns: boolean
