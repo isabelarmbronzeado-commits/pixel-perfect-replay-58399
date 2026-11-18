@@ -1,6 +1,7 @@
 import {
   bancoAgendaPush,
   conteudoPush,
+  eventosParaLembrete,
   urlPush,
   validadePush,
   type EnvioAgendaPush,
@@ -157,11 +158,44 @@ export async function requisicaoPush(envio: EnvioAgendaPush, conf: ConfigPush) {
   };
 }
 
+/**
+ * Eventos criados direto no Google Agenda não existem como compromissos do Hub.
+ * A cada ciclo, consulta a Agenda Jurídica de hoje e amanhã e cria no sininho o
+ * lembrete de 30 minutos antes (o banco decide o momento e evita repetição).
+ * Uma falha aqui não impede o envio dos demais avisos.
+ */
+async function lembretesEventosGoogle(banco: ReturnType<typeof bancoAgendaPush>) {
+  try {
+    const { carregarAgendaJuridica } = await import("./google-calendar.server");
+    const { relogioSP, somarDias } = await import("./prazos");
+    const hoje = relogioSP(new Date()).dia;
+    const r = await carregarAgendaJuridica(
+      { inicio: hoje, fim: somarDias(hoje, 2) },
+      {
+        verificarMembro: async () => true,
+        env: process.env,
+        fetcher: (entrada, opcoes) => fetch(entrada, opcoes),
+      },
+    );
+    if (!r.ok) {
+      console.warn("[alertas] agenda Google indisponível", r.codigo);
+      return;
+    }
+    const eventos = eventosParaLembrete(r.eventos, hoje);
+    if (!eventos.length) return;
+    const { error } = await banco.rpc("hub_push_lembretes_google", { p_eventos: eventos });
+    if (error) console.warn("[alertas] lembretes do Google", error.code);
+  } catch (e) {
+    console.warn("[alertas] lembretes do Google", e instanceof Error ? e.name : "erro");
+  }
+}
+
 export async function enviarLembretesAgenda() {
   const conf = configuracaoPush();
   if (!conf) return new Response("Notificações aguardam configuração.", { status: 503 });
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const banco = bancoAgendaPush(supabaseAdmin);
+  await lembretesEventosGoogle(banco);
   const { data, error } = await banco.rpc("hub_push_reservar");
   if (error) return new Response("Não foi possível consultar lembretes.", { status: 503 });
   let falhas = 0;

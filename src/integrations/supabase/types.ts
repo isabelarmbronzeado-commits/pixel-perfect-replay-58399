@@ -638,6 +638,9 @@ export type Database = {
           compromisso_id: string | null
           criada_em: string
           destinatario_id: string
+          evento_dia_inteiro: boolean | null
+          evento_google_id: string | null
+          evento_titulo: string | null
           id: string
           inicio: string | null
           lida_em: string | null
@@ -649,6 +652,9 @@ export type Database = {
           compromisso_id?: string | null
           criada_em?: string
           destinatario_id: string
+          evento_dia_inteiro?: boolean | null
+          evento_google_id?: string | null
+          evento_titulo?: string | null
           id?: string
           inicio?: string | null
           lida_em?: string | null
@@ -660,6 +666,9 @@ export type Database = {
           compromisso_id?: string | null
           criada_em?: string
           destinatario_id?: string
+          evento_dia_inteiro?: boolean | null
+          evento_google_id?: string | null
+          evento_titulo?: string | null
           id?: string
           inicio?: string | null
           lida_em?: string | null
@@ -1272,6 +1281,7 @@ export type Database = {
           compromisso_id: string
           criada_em: string
           dia_inteiro: boolean
+          evento_google_id: string
           id: string
           inicio: string
           lida_em: string
@@ -1295,6 +1305,7 @@ export type Database = {
         Args: { p_id: string; p_resultado: string; p_token: string }
         Returns: undefined
       }
+      hub_push_lembretes_google: { Args: { p_eventos: Json }; Returns: number }
       hub_push_reservar: {
         Args: never
         Returns: {

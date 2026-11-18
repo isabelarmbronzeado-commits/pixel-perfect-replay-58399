@@ -64,6 +64,20 @@
       "when": 1794753775563,
       "tag": "0008_alertas_popup_e_lembretes_no_sino",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795009066049,
+      "tag": "0009_lembretes_eventos_google",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795009192557,
+      "tag": "0010_corrige_formato_evento_google",
+      "breakpoints": true
     }
   ]
 }

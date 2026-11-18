@@ -432,18 +432,61 @@ export function GoogleAgendaPanel({
                 <span>
                   {formatarData(c.inicio_data)} · {c.titulo}
                 </span>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    variant="outline"
-                    disabled={publicar.isPending}
-                    onClick={() => setEditor({ c })}
-                  >
-                    Conferir / editar
-                  </Button>
-                  <Button disabled={publicar.isPending} onClick={() => publicar.mutate(c.id)}>
-                    {publicar.isPending ? "Enviando…" : "Enviar ao Google"}
-                  </Button>
-                </div>
+                {c.status === "cancelado" ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs">Exclusão não confirmada no Google</span>
+                    <Button
+                      variant="danger"
+                      disabled={publicar.isPending || cancelar.isPending}
+                      onClick={() => publicar.mutate(c.id)}
+                    >
+                      {publicar.isPending ? "Excluindo…" : "Concluir exclusão"}
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="outline"
+                      disabled={publicar.isPending || cancelar.isPending}
+                      onClick={() => setEditor({ c })}
+                    >
+                      Conferir / editar
+                    </Button>
+                    <Button
+                      disabled={publicar.isPending || cancelar.isPending}
+                      onClick={() => publicar.mutate(c.id)}
+                    >
+                      {publicar.isPending ? "Enviando…" : "Enviar ao Google"}
+                    </Button>
+                    <Button
+                      variant="danger"
+                      disabled={publicar.isPending || cancelar.isPending}
+                      onClick={() =>
+                        window.confirm(
+                          `Excluir “${c.titulo}” do Hub? Se ele já estiver no Google Agenda, também sai de lá.`,
+                        ) &&
+                        cancelar.mutate({
+                          id: `local-${c.id}`,
+                          titulo: c.titulo,
+                          descricao: c.descricao ?? "",
+                          local: c.local ?? "",
+                          inicio_data: c.inicio_data,
+                          inicio_hora: c.inicio_hora,
+                          fim_data: c.fim_data,
+                          fim_hora: c.fim_hora,
+                          dia_inteiro: c.dia_inteiro,
+                          status: "confirmed",
+                          link: null,
+                          reuniao: c.link,
+                          interno: c,
+                          pendente: true,
+                        })
+                      }
+                    >
+                      Excluir
+                    </Button>
+                  </div>
+                )}
               </li>
             ))}
           </ul>
@@ -731,12 +774,12 @@ export function GoogleAgendaPanel({
                 onClick={() =>
                   window.confirm(
                     detalhe.manual
-                      ? "Cancelar este compromisso na sua agenda?"
-                      : "Cancelar este compromisso também no Google Agenda? Em eventos recorrentes, somente esta ocorrência será cancelada.",
+                      ? "Excluir este compromisso da sua agenda?"
+                      : "Excluir este compromisso do Hub e do Google Agenda? Em eventos recorrentes, somente esta ocorrência será excluída.",
                   ) && cancelar.mutate(detalhe)
                 }
               >
-                {cancelar.isPending ? "Cancelando…" : "Cancelar compromisso"}
+                {cancelar.isPending ? "Excluindo…" : "Excluir compromisso"}
               </Button>
             </div>
             <div className="flex justify-end">

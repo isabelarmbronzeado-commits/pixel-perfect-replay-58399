@@ -11,6 +11,7 @@ const n = (id: string, extra: Partial<Notificacao> = {}): Notificacao => ({
   id,
   processo_id: "p1",
   compromisso_id: null as unknown as string,
+  evento_google_id: null as unknown as string,
   autor_nome: "Alexandre Gomes",
   titulo: "Ação de família",
   criada_em: "2026-11-15T12:00:00Z",

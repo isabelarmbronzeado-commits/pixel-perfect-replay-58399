@@ -8,7 +8,13 @@ import {
 } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { requisicaoPush } from "./agenda-push.server";
-import { conteudoPush, urlPush, validadePush, type EnvioAgendaPush } from "./agenda-push";
+import {
+  conteudoPush,
+  eventosParaLembrete,
+  urlPush,
+  validadePush,
+  type EnvioAgendaPush,
+} from "./agenda-push";
 
 describe("Notificações de compromissos", () => {
   it("cifra a mensagem para o dispositivo e assina o pedido para o serviço de push", async () => {
@@ -150,3 +156,38 @@ function envio(extra: Partial<EnvioAgendaPush> = {}): EnvioAgendaPush {
     ...extra,
   };
 }
+
+describe("Lembretes de eventos criados direto no Google", () => {
+  const base = {
+    id: "10000000-0000-4000-8000-000000000001",
+    token: "t",
+    usuario_id: "u",
+    endpoint: "https://fcm.googleapis.com/fcm/send/x",
+    p256dh: "p",
+    segredo: "s",
+    notificacao_id: "10000000-0000-4000-8000-000000000001",
+    tipo: "lembrete",
+    audiencia: false,
+    dia_inteiro: false,
+    minutos: 30,
+  };
+  it("abre o evento do Google no Hub sem levar o título para a tela bloqueada", () => {
+    const c = conteudoPush({ ...base, assunto: "google", alvo: "7jc5j3e5bsaa4bu449kd30q3p6" });
+    expect(c).toMatchObject({ assunto: "google", alvo: "7jc5j3e5bsaa4bu449kd30q3p6" });
+    expect(JSON.stringify(c)).not.toContain("titulo");
+  });
+  it("envia ao banco só eventos de hoje em diante, sem descrição ou local", () => {
+    const lista = eventosParaLembrete(
+      [
+        { id: "ontem", titulo: "A", inicio_data: "2026-11-17", inicio_hora: "10:00", dia_inteiro: false },
+        { id: "hoje", titulo: "B", inicio_data: "2026-11-18", inicio_hora: "14:00", dia_inteiro: false },
+        { id: "diaTodo", titulo: "C", inicio_data: "2026-11-18", inicio_hora: null, dia_inteiro: true },
+      ],
+      "2026-11-18",
+    );
+    expect(lista.map((e) => e.id)).toEqual(["hoje", "diaTodo"]);
+    expect(Object.keys(lista[0]!).sort()).toEqual(
+      ["dia_inteiro", "id", "inicio_data", "inicio_hora", "titulo"].sort(),
+    );
+  });
+});

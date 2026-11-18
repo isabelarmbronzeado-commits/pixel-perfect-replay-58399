@@ -60,7 +60,7 @@ export const salvarAgendaUnificada = createServerFn({ method: "POST" })
       banco,
       userId: context.userId,
       env: process.env,
-      fetcher: fetch,
+      fetcher: (entrada, opcoes) => fetch(entrada, opcoes),
     });
   });
 export const enviarCompromissoGoogle = createServerFn({ method: "POST" })
@@ -72,6 +72,6 @@ export const enviarCompromissoGoogle = createServerFn({ method: "POST" })
       banco: context.supabase as unknown as ClienteAgenda,
       userId: context.userId,
       env: process.env,
-      fetcher: fetch,
+      fetcher: (entrada, opcoes) => fetch(entrada, opcoes),
     });
   });

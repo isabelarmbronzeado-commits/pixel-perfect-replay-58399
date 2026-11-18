@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import type { EventoGoogle } from "./google-calendar";
 
 /** Um alerta pop-up reservado para um aparelho (inclusão em processo/compromisso ou lembrete). */
 export type EnvioAgendaPush =
@@ -13,12 +14,39 @@ export function conteudoPush(envio: EnvioAgendaPush) {
   return {
     tag: envio.notificacao_id,
     tipo: envio.tipo === "lembrete" ? "lembrete" : "adicao",
-    assunto: envio.assunto === "processo" ? "processo" : "compromisso",
+    assunto:
+      envio.assunto === "processo"
+        ? "processo"
+        : envio.assunto === "google"
+          ? "google"
+          : "compromisso",
     alvo: envio.alvo,
     audiencia: envio.audiencia,
     diaInteiro: envio.dia_inteiro,
     minutos: envio.minutos,
   } as const;
+}
+
+/**
+ * Somente o necessário para o lembrete de eventos do Google que começam hoje
+ * (ou de dia inteiro hoje); o banco confere o horário de 30 minutos antes.
+ */
+export function eventosParaLembrete(
+  eventos: Pick<
+    EventoGoogle,
+    "id" | "titulo" | "inicio_data" | "inicio_hora" | "dia_inteiro"
+  >[],
+  hoje: string,
+) {
+  return eventos
+    .filter((e) => e.inicio_data >= hoje && (e.dia_inteiro || !!e.inicio_hora))
+    .map((e) => ({
+      id: e.id,
+      titulo: e.titulo,
+      inicio_data: e.inicio_data,
+      inicio_hora: e.dia_inteiro ? null : e.inicio_hora,
+      dia_inteiro: e.dia_inteiro,
+    }));
 }
 
 /** Validade no serviço de push: lembrete até a hora do compromisso; inclusão por 12 h. */

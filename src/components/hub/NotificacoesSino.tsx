@@ -95,6 +95,7 @@ export function NotificacoesSino() {
     setAberto(false);
     if (n.processo_id) navigate({ to: "/processos", search: { processo: n.processo_id } });
     else if (n.compromisso_id) navigate({ to: "/agenda", search: { compromisso: n.compromisso_id } });
+    else if (n.evento_google_id) navigate({ to: "/agenda", search: { evento: n.evento_google_id } });
   }
 
   return (

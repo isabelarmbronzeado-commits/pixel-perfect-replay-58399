@@ -36,6 +36,39 @@ function deps(etag: string | null = null) {
   };
 }
 describe("Gravação protegida na agenda unificada", () => {
+  it("chama o Google sem prender o fetch a outro objeto (o servidor publicado recusa)", async () => {
+    const d = deps();
+    d.fetcher = vi.fn(function (this: unknown) {
+      if (this !== undefined) throw new TypeError("Illegal invocation");
+      return Promise.resolve(json(remoto));
+    });
+    expect(await gravarAgendaUnificada({ id, dados }, d)).toMatchObject({ ok: true });
+    expect(d.fetcher).toHaveBeenCalledTimes(1);
+  });
+  it("exclui no Google mesmo quando a versão do evento mudou desde o último envio", async () => {
+    const d = deps('"antiga"');
+    d.fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(json(remoto))
+      .mockResolvedValueOnce(json({ ...remoto, etag: '"v2"', status: "cancelled" }));
+    expect(
+      await gravarAgendaUnificada({ id, dados: { ...dados, status: "cancelado" } }, d),
+    ).toMatchObject({ ok: true });
+    const [, init] = d.fetcher.mock.calls[1]!;
+    expect(init).toMatchObject({ method: "PATCH", headers: { "If-Match": '"v1"' } });
+    expect(JSON.parse(init.body)).toEqual({ status: "cancelled" });
+    expect(d.rpc).toHaveBeenLastCalledWith(
+      "agenda_google_finalizar",
+      expect.objectContaining({ p_estado: "cancelado" }),
+    );
+  });
+  it("continua bloqueando edição quando a versão do evento mudou no Google", async () => {
+    const d = deps('"antiga"');
+    expect(await gravarAgendaUnificada({ id, dados }, d)).toMatchObject({
+      codigo: "CONFLITO_GOOGLE",
+    });
+    expect(d.fetcher).toHaveBeenCalledTimes(1);
+  });
   it("bloqueia outro perfil ativo antes de acessar o conector Google", async () => {
     const d = deps();
     d.rpc.mockImplementation(async (nome) => ({ data: nome === "is_active_member", error: null }));

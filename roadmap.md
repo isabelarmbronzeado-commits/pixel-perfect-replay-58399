@@ -13,3 +13,5 @@ Spec: user-provided brief (pt-BR, BRL, DD/MM/AAAA, America/Sao_Paulo).
 - [ ] Confirmar execução bem-sucedida dos lembretes: primeira chamada em 11/11/2026 15:07 retornou HTTP 404; aguarda publicação do callback /api/public/cron/agenda-notificacoes, sem publicar nesta etapa.
 - [x] Alertas pop-up (celular e notebook) ao ser incluída em processo/compromisso e 30 min antes de cada compromisso; lembretes também no sininho.
 - [ ] Publicar para os alertas valerem no site (aguarda a usuária publicar). Depois, remover as rotinas antigas de lembrete por aparelho, que deixam de ser usadas.
+- [x] Agenda: gravação/exclusão no Google falhava no site publicado; botões Excluir e Concluir exclusão; lembretes também para eventos criados direto no Google.
+- [ ] Publicar para as correções da agenda e dos alertas valerem no site (aguarda a usuária).

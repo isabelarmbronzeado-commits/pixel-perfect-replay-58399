@@ -102,6 +102,9 @@ export async function gravarAgendaUnificada(
   const id = reserva.data.compromisso.id,
     gid = reserva.data.vinculo.evento_id,
     op = reserva.data.vinculo.operacao_id;
+  // Chamada solta: no servidor publicado, fetch chamado como método de outro objeto
+  // ("d.fetcher(...)") é recusado com "Illegal invocation" antes de chegar ao Google.
+  const fetcher = d.fetcher;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 25000);
   async function terminar(
@@ -128,7 +131,7 @@ export async function gravarAgendaUnificada(
       `https://connector-gateway.lovable.dev/google_calendar/calendar/v3/calendars/${encodeURIComponent(OFFICE_CALENDAR_ID)}/events${sufixo}`,
     );
     if (method !== "GET") url.searchParams.set("sendUpdates", "none");
-    return d.fetcher(url, {
+    return fetcher(url, {
       method,
       headers: {
         Authorization: `Bearer ${projeto}`,
@@ -193,7 +196,14 @@ export async function gravarAgendaUnificada(
             );
       }
       const esperado = v.etag ?? reserva.data.vinculo.etag;
-      if (!esperado || !remoto.etag || esperado !== remoto.etag) return erroRemoto(412);
+      // Excluir não depende da versão vista antes: o Google muda a versão sozinho
+      // (lembretes, convites), e exigir igualdade deixava o registro preso em erro.
+      // A gravação ainda usa a versão atual (If-Match) para não atropelar uma edição simultânea.
+      if (
+        v.dados.status !== "cancelado" &&
+        (!esperado || !remoto.etag || esperado !== remoto.etag)
+      )
+        return erroRemoto(412);
       const base = normalizarEventoGoogle(remoto)!;
       const corpo: Record<string, unknown> =
         v.dados.status === "cancelado"

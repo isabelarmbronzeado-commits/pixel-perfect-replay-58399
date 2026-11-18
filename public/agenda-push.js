@@ -3,14 +3,22 @@ self.addEventListener("install", (event) => event.waitUntil(self.skipWaiting()))
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
 const UUID = /^[0-9a-f-]{36}$/;
+const EVENTO_GOOGLE = /^[A-Za-z0-9_-]{1,1024}$/;
+// Aviso genérico quando o conteúdo não puder ser lido: o iPhone desativa os
+// alertas de sites que recebem avisos sem mostrar nada na tela.
+const GENERICO = { titulo: "Bronzeado Hub", corpo: "Você tem um novo aviso no Hub.", url: "/" };
 
 function montar(data) {
-  if (!data || !UUID.test(data.tag) || !UUID.test(data.alvo)) return null;
-  if (data.assunto !== "processo" && data.assunto !== "compromisso") return null;
+  if (!data || !UUID.test(data.tag)) return null;
+  const google = data.assunto === "google";
+  if (google ? !EVENTO_GOOGLE.test(data.alvo) : !UUID.test(data.alvo)) return null;
+  if (!google && data.assunto !== "processo" && data.assunto !== "compromisso") return null;
   const url =
     data.assunto === "processo"
       ? `/processos?processo=${data.alvo}`
-      : `/agenda?compromisso=${data.alvo}`;
+      : google
+        ? `/agenda?evento=${data.alvo}`
+        : `/agenda?compromisso=${data.alvo}`;
   if (data.tipo === "adicao") {
     return {
       titulo:
@@ -44,17 +52,16 @@ self.addEventListener("push", (event) => {
   try {
     data = event.data?.json();
   } catch {
-    return;
+    data = null;
   }
-  const aviso = montar(data);
-  if (!aviso) return;
+  const aviso = montar(data) ?? GENERICO;
   event.waitUntil(
     (async () => {
       await self.registration.showNotification(aviso.titulo, {
         body: aviso.corpo,
         icon: "/icons/icon-192.png",
         badge: "/icons/icon-192.png",
-        tag: data.tag,
+        tag: data && UUID.test(data.tag) ? data.tag : "hub-aviso",
         data: { url: aviso.url },
       });
       // Atualiza o sininho nas abas abertas do Hub.

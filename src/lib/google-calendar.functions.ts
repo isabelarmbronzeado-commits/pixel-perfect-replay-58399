@@ -16,6 +16,6 @@ export const consultarAgendaGoogle = createServerFn({ method: "POST" })
         return !error && ativo === true;
       },
       env: process.env,
-      fetcher: fetch,
+      fetcher: (entrada, opcoes) => fetch(entrada, opcoes),
     });
   });

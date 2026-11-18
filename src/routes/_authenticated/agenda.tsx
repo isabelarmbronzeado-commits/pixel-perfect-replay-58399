@@ -4,10 +4,6 @@ import { NotificacoesAgenda } from "@/components/hub/agenda/NotificacoesAgenda";
 export const Route = createFileRoute("/_authenticated/agenda")({
   head: () => ({
     meta: [{ title: "Agenda · Bronzeado Advocacia | Hub" }],
-    links: [
-      { rel: "manifest", href: "/hub-agenda.webmanifest" },
-      { rel: "apple-touch-icon", href: "/hub-notificacao-192.png" },
-    ],
   }),
   validateSearch: (
     s: Record<string, unknown>,
