@@ -14,4 +14,5 @@ Spec: user-provided brief (pt-BR, BRL, DD/MM/AAAA, America/Sao_Paulo).
 - [x] Alertas pop-up (celular e notebook) ao ser incluída em processo/compromisso e 30 min antes de cada compromisso; lembretes também no sininho.
 - [ ] Publicar para os alertas valerem no site (aguarda a usuária publicar). Depois, remover as rotinas antigas de lembrete por aparelho, que deixam de ser usadas.
 - [x] Agenda: gravação/exclusão no Google falhava no site publicado; botões Excluir e Concluir exclusão; lembretes também para eventos criados direto no Google.
+- [x] Excluir clientes e processos pela lixeirinha, com aviso de confirmação; bloqueia quando há itens vinculados.
 - [ ] Publicar para as correções da agenda e dos alertas valerem no site (aguarda a usuária).

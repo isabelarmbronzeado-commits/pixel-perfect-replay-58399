@@ -16,6 +16,10 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { normalizarBusca } from "@/lib/processos";
+import { ConfirmarExclusao } from "@/components/hub/ConfirmarExclusao";
+import { excluirRegistro } from "@/lib/exclusao";
+import { useProfile } from "@/hooks/use-profile";
+import { podeEditarRegistro } from "@/lib/acesso-privado";
 import {
   cnpjValido,
   cpfValido,
@@ -49,6 +53,7 @@ type Cliente = {
   telefone: string | null;
   endereco: string | null;
   observacoes: string | null;
+  proprietario_id: string;
   processo_clientes: {
     processos: {
       id: string;
@@ -72,6 +77,18 @@ const vazio = {
 
 function ClientesPage() {
   const qc = useQueryClient();
+  const perfil = useProfile();
+  async function excluir(c: Cliente) {
+    try {
+      await excluirRegistro(supabase, "clientes", c.id);
+    } catch (e) {
+      toast.error((e as Error).message);
+      throw e;
+    }
+    toast.success("Cliente excluído.");
+    qc.invalidateQueries({ queryKey: ["clientes"] });
+    qc.invalidateQueries({ queryKey: ["opcoes-processo"] });
+  }
   const [pasta, setPasta] = useState<{ id: string; nome: string } | null>(null);
   const [ocupadoDocumentos, setOcupadoDocumentos] = useState(false);
   const [busca, setBusca] = useState("");
@@ -91,7 +108,7 @@ function ClientesPage() {
         const { data, error } = await supabase
           .from("clientes")
           .select(
-            "id,tipo,nome,documento,email,telefone,endereco,observacoes,processo_clientes(processos(id,titulo,numero,status,arquivado))",
+            "id,tipo,nome,documento,email,telefone,endereco,observacoes,proprietario_id,processo_clientes(processos(id,titulo,numero,status,arquivado))",
           )
           .order("nome")
           .order("id")
@@ -300,6 +317,13 @@ function ClientesPage() {
                       <Pencil className="h-4 w-4" />
                       Editar
                     </Button>
+                    <ConfirmarExclusao
+                      rotulo={`Excluir ${c.nome}`}
+                      titulo="Excluir cliente?"
+                      texto={`"${c.nome}" e os documentos anexados ao cadastro serão apagados definitivamente. Esta ação não pode ser desfeita.`}
+                      disabled={!podeEditarRegistro(c, perfil.data?.profile?.id)}
+                      onConfirm={() => excluir(c)}
+                    />
                   </div>
                 </li>
               );

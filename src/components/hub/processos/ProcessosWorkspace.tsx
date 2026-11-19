@@ -21,6 +21,8 @@ import { PageHeader, Panel, Empty } from "@/components/hub/kit";
 import { Button, inputCls } from "@/components/hub/forms";
 import { ProcessoEditor } from "./ProcessoEditor";
 import { ProcessoDetalhes } from "./ProcessoDetalhes";
+import { ConfirmarExclusao } from "@/components/hub/ConfirmarExclusao";
+import { excluirRegistro } from "@/lib/exclusao";
 
 export function ProcessosWorkspace({
   arquivados = false,
@@ -69,6 +71,18 @@ export function ProcessosWorkspace({
     },
     onError: () => toast.error("Não foi possível reabrir. Confira sua conexão e permissões."),
   });
+  async function excluir(p: Processo) {
+    try {
+      await excluirRegistro(supabase, "processos", p.id);
+    } catch (e) {
+      toast.error((e as Error).message);
+      throw e;
+    }
+    if (aberto === p.id) setAberto(null);
+    toast.success("Processo excluído.");
+    qc.invalidateQueries({ queryKey: ["processos"] });
+    qc.invalidateQueries({ queryKey: ["clientes"] });
+  }
   const areas = Array.from(
     new Set(registros.map((p) => p.area).filter((a): a is string => !!a)),
   ).sort();
@@ -318,6 +332,13 @@ export function ProcessosWorkspace({
                             <ArchiveRestore className="h-4 w-4" />
                           </Button>
                         )}
+                        <ConfirmarExclusao
+                          rotulo={`Excluir ${p.titulo}`}
+                          titulo="Excluir processo?"
+                          texto={`"${p.numero || p.titulo}" será apagado definitivamente, junto com o histórico, os vínculos com clientes e os documentos anexados. Esta ação não pode ser desfeita.`}
+                          disabled={!podeEditarRegistro(p, perfil.data?.profile?.id)}
+                          onConfirm={() => excluir(p)}
+                        />
                       </div>
                     </td>
                   </tr>

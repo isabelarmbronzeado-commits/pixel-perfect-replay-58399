@@ -1274,6 +1274,10 @@ export type Database = {
       }
       hub_exigir_google: { Args: never; Returns: undefined }
       hub_google_permitido: { Args: never; Returns: boolean }
+      hub_impedimentos_exclusao: {
+        Args: { p_id: string; p_tabela: string }
+        Returns: Json
+      }
       hub_listar_notificacoes: {
         Args: never
         Returns: {

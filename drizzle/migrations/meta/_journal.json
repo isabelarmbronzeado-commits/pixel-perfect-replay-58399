@@ -78,6 +78,13 @@
       "when": 1795009192557,
       "tag": "0010_corrige_formato_evento_google",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795118412750,
+      "tag": "0011_exclusao_clientes_processos",
+      "breakpoints": true
     }
   ]
 }
