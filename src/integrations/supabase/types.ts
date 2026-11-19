@@ -147,6 +147,50 @@ export type Database = {
         }
         Relationships: []
       }
+      checklist_itens: {
+        Row: {
+          anotacao: string | null
+          concluido: boolean
+          concluido_em: string | null
+          created_at: string
+          id: string
+          titulo: string
+          updated_at: string
+          urgente: boolean
+          usuario_id: string
+        }
+        Insert: {
+          anotacao?: string | null
+          concluido?: boolean
+          concluido_em?: string | null
+          created_at?: string
+          id?: string
+          titulo: string
+          updated_at?: string
+          urgente?: boolean
+          usuario_id?: string
+        }
+        Update: {
+          anotacao?: string | null
+          concluido?: boolean
+          concluido_em?: string | null
+          created_at?: string
+          id?: string
+          titulo?: string
+          updated_at?: string
+          urgente?: boolean
+          usuario_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "checklist_itens_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cliente_documentos: {
         Row: {
           cliente_id: string
