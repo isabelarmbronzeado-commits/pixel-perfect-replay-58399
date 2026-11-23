@@ -92,6 +92,13 @@
       "when": 1795118716175,
       "tag": "0012_checklist_pessoal",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795432875981,
+      "tag": "0013_restringe_vinculos_financeiro_e_alertas",
+      "breakpoints": true
     }
   ]
 }
