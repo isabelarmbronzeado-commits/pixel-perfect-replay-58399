@@ -99,6 +99,13 @@
       "when": 1795432875981,
       "tag": "0013_restringe_vinculos_financeiro_e_alertas",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795433166075,
+      "tag": "0014_compartilhar_clientes",
+      "breakpoints": true
     }
   ]
 }

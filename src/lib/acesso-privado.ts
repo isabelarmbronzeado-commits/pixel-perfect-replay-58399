@@ -62,3 +62,14 @@ export async function completarIdentificacao<
         : null),
   }));
 }
+
+/** Dona exclui qualquer documento do cliente; quem recebeu o cliente exclui só o que enviou. */
+export const podeExcluirDocumentoCliente = (
+  doc: { enviado_por: string | null },
+  donoId: string | undefined,
+  userId: string | undefined,
+) => !!userId && (donoId === userId || doc.enviado_por === userId);
+
+/** Só a dona escolhe com quem o cliente é compartilhado (cliente novo: quem está cadastrando). */
+export const podeCompartilharCliente = (donoId: string | undefined, userId: string | undefined) =>
+  !!userId && (donoId === undefined || donoId === userId);

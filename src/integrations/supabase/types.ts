@@ -232,6 +232,39 @@ export type Database = {
           },
         ]
       }
+      cliente_participantes: {
+        Row: {
+          cliente_id: string
+          created_at: string
+          usuario_id: string
+        }
+        Insert: {
+          cliente_id: string
+          created_at?: string
+          usuario_id: string
+        }
+        Update: {
+          cliente_id?: string
+          created_at?: string
+          usuario_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cliente_participantes_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cliente_participantes_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       clientes: {
         Row: {
           created_at: string
@@ -1303,6 +1336,10 @@ export type Database = {
           nome: string
         }[]
       }
+      hub_definir_participantes_cliente: {
+        Args: { p_cliente: string; p_participantes: string[] }
+        Returns: undefined
+      }
       hub_dono: { Args: { registro: string; tabela: string }; Returns: boolean }
       hub_equipe: {
         Args: never
@@ -1343,6 +1380,7 @@ export type Database = {
         Args: { bucket: string; caminho: string; escrita: boolean }
         Returns: boolean
       }
+      hub_pode_cliente: { Args: { registro: string }; Returns: boolean }
       hub_pode_financeiro: { Args: { registro: string }; Returns: boolean }
       hub_pode_processo: { Args: { registro: string }; Returns: boolean }
       hub_push_ainda_valido: {

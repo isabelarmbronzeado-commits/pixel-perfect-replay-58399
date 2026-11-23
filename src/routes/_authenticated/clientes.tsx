@@ -3,7 +3,7 @@ import { StatusBadge } from "@/components/hub/StatusBadge";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { FolderOpen, MessageCircle, Pencil, Plus, Search, Users } from "lucide-react";
+import { FolderOpen, MessageCircle, Pencil, Plus, Search, Share2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Empty, PageHeader, Panel } from "@/components/hub/kit";
@@ -19,7 +19,7 @@ import { normalizarBusca } from "@/lib/processos";
 import { ConfirmarExclusao } from "@/components/hub/ConfirmarExclusao";
 import { excluirRegistro } from "@/lib/exclusao";
 import { useProfile } from "@/hooks/use-profile";
-import { podeEditarRegistro } from "@/lib/acesso-privado";
+import { bancoPrivado, podeCompartilharCliente, podeEditarRegistro } from "@/lib/acesso-privado";
 import {
   cnpjValido,
   cpfValido,
@@ -54,6 +54,7 @@ type Cliente = {
   endereco: string | null;
   observacoes: string | null;
   proprietario_id: string;
+  cliente_participantes: { usuario_id: string }[];
   processo_clientes: {
     processos: {
       id: string;
@@ -89,10 +90,26 @@ function ClientesPage() {
     qc.invalidateQueries({ queryKey: ["clientes"] });
     qc.invalidateQueries({ queryKey: ["opcoes-processo"] });
   }
-  const [pasta, setPasta] = useState<{ id: string; nome: string } | null>(null);
+  const [pasta, setPasta] = useState<{ id: string; nome: string; dono: string } | null>(null);
   const [ocupadoDocumentos, setOcupadoDocumentos] = useState(false);
   const [busca, setBusca] = useState("");
-  const [edit, setEdit] = useState<{ id?: string; v: typeof vazio } | null>(null);
+  const [edit, setEdit] = useState<{
+    id?: string;
+    dono?: string;
+    v: typeof vazio;
+    compartilhados: string[];
+  } | null>(null);
+  const meuId = perfil.data?.profile?.id;
+  const equipe = useQuery({
+    queryKey: ["equipe"],
+    queryFn: async () => {
+      const { data, error } = await bancoPrivado(supabase).rpc("hub_equipe");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const nomeMembro = (id: string) =>
+    equipe.data?.find((p) => p.id === id)?.nome_completo || "outro perfil";
   const [erro, setErro] = useState<string | null>(null);
 
   const {
@@ -108,7 +125,7 @@ function ClientesPage() {
         const { data, error } = await supabase
           .from("clientes")
           .select(
-            "id,tipo,nome,documento,email,telefone,endereco,observacoes,proprietario_id,processo_clientes(processos(id,titulo,numero,status,arquivado))",
+            "id,tipo,nome,documento,email,telefone,endereco,observacoes,proprietario_id,cliente_participantes(usuario_id),processo_clientes(processos(id,titulo,numero,status,arquivado))",
           )
           .order("nome")
           .order("id")
@@ -122,7 +139,17 @@ function ClientesPage() {
   });
 
   const salvar = useMutation({
-    mutationFn: async ({ id, v }: { id?: string; v: typeof vazio }) => {
+    mutationFn: async ({
+      id,
+      dono,
+      v,
+      compartilhados,
+    }: {
+      id?: string;
+      dono?: string;
+      v: typeof vazio;
+      compartilhados: string[];
+    }) => {
       const row = {
         tipo: v.tipo,
         nome: v.nome.trim(),
@@ -132,10 +159,17 @@ function ClientesPage() {
         endereco: v.endereco.trim() || null,
         observacoes: v.observacoes.trim() || null,
       };
-      const { error } = id
+      const { data, error } = id
         ? await supabase.from("clientes").update(row).eq("id", id).select("id").single()
         : await supabase.from("clientes").insert(row).select("id").single();
       if (error) throw error;
+      if (podeCompartilharCliente(dono, meuId)) {
+        const { error: ec } = await supabase.rpc("hub_definir_participantes_cliente", {
+          p_cliente: data.id,
+          p_participantes: compartilhados,
+        });
+        if (ec) throw Object.assign(new Error("compartilhamento"), { compartilhamento: true });
+      }
     },
     onSuccess: (_, { id }) => {
       toast.success(id ? "Cliente atualizado." : "Cliente cadastrado.");
@@ -146,12 +180,16 @@ function ClientesPage() {
       qc.invalidateQueries({ queryKey: ["financeiro"] });
       qc.invalidateQueries({ queryKey: ["agenda"] });
     },
-    onError: (e: { code?: string }) =>
+    onError: (e: { code?: string; compartilhamento?: boolean }) => {
+      qc.invalidateQueries({ queryKey: ["clientes"] });
       setErro(
-        e.code === "23505"
-          ? "Já existe um cliente com este CPF/CNPJ."
-          : "Não foi possível salvar. Tente novamente.",
-      ),
+        e.compartilhamento
+          ? "Os dados foram salvos, mas o compartilhamento não foi atualizado. Tente salvar novamente."
+          : e.code === "23505"
+            ? "Já existe um cliente com este CPF/CNPJ."
+            : "Não foi possível salvar. Tente novamente.",
+      );
+    },
   });
 
   function submit(e: FormEvent) {
@@ -187,7 +225,7 @@ function ClientesPage() {
           <Button
             onClick={() => {
               setErro(null);
-              setEdit({ v: vazio });
+              setEdit({ v: vazio, compartilhados: [] });
             }}
           >
             <Plus className="h-4 w-4" />
@@ -239,7 +277,7 @@ function ClientesPage() {
                       <button
                         type="button"
                         className="text-left underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
-                        onClick={() => setPasta({ id: c.id, nome: c.nome })}
+                        onClick={() => setPasta({ id: c.id, nome: c.nome, dono: c.proprietario_id })}
                         aria-label={`Abrir documentos de ${c.nome}`}
                       >
                         {c.nome}
@@ -247,6 +285,21 @@ function ClientesPage() {
                       <span className="ml-1 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
                         {c.tipo}
                       </span>
+                      {c.proprietario_id !== meuId ? (
+                        <span className="ml-1 inline-flex items-center gap-1 rounded bg-accent px-1.5 py-0.5 text-xs text-accent-foreground">
+                          <Share2 className="h-3 w-3" />
+                          Compartilhado por {nomeMembro(c.proprietario_id)}
+                        </span>
+                      ) : c.cliente_participantes.length > 0 ? (
+                        <span
+                          className="ml-1 inline-flex items-center gap-1 rounded bg-accent px-1.5 py-0.5 text-xs text-accent-foreground"
+                          title={c.cliente_participantes.map((p) => nomeMembro(p.usuario_id)).join(", ")}
+                        >
+                          <Share2 className="h-3 w-3" />
+                          Compartilhado com{" "}
+                          {c.cliente_participantes.map((p) => nomeMembro(p.usuario_id)).join(", ")}
+                        </span>
+                      ) : null}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {[c.documento && formatarDocumento(c.documento), c.email, c.telefone]
@@ -280,7 +333,7 @@ function ClientesPage() {
                     )}
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <Button variant="outline" onClick={() => setPasta({ id: c.id, nome: c.nome })}>
+                    <Button variant="outline" onClick={() => setPasta({ id: c.id, nome: c.nome, dono: c.proprietario_id })}>
                       <FolderOpen className="h-4 w-4" />
                       Documentos
                     </Button>
@@ -302,6 +355,8 @@ function ClientesPage() {
                         setErro(null);
                         setEdit({
                           id: c.id,
+                          dono: c.proprietario_id,
+                          compartilhados: c.cliente_participantes.map((p) => p.usuario_id),
                           v: {
                             tipo: c.tipo,
                             nome: c.nome,
@@ -351,6 +406,7 @@ function ClientesPage() {
             <ClienteDocumentos
               key={pasta.id}
               clienteId={pasta.id}
+              donoId={pasta.dono}
               onBusyChange={setOcupadoDocumentos}
             />
           )}
@@ -428,6 +484,59 @@ function ClientesPage() {
                     onChange={(e) => set("observacoes", e.target.value)}
                   />
                 </Field>
+                {podeCompartilharCliente(edit.dono, meuId) ? (
+                  <fieldset className="rounded-md border border-border p-3 sm:col-span-2">
+                    <legend className="px-1 text-sm font-medium">Compartilhar com</legend>
+                    <p className="mb-2 text-xs text-muted-foreground">
+                      Quem receber poderá ver e editar os dados, enviar documentos e usar este
+                      cliente nos próprios processos. Só você poderá excluir o cliente e mudar o
+                      compartilhamento.
+                    </p>
+                    {equipe.isError ? (
+                      <p className="text-sm text-destructive">
+                        Não foi possível carregar a equipe.
+                      </p>
+                    ) : (
+                      (() => {
+                        const outros = (equipe.data ?? []).filter(
+                          (p) =>
+                            p.id !== meuId && (p.ativo || edit.compartilhados.includes(p.id)),
+                        );
+                        return outros.length === 0 ? (
+                          <p className="text-sm text-muted-foreground">
+                            {equipe.isLoading ? "Carregando equipe…" : "Nenhum outro perfil ativo."}
+                          </p>
+                        ) : (
+                          outros.map((p) => (
+                            <label key={p.id} className="my-2 flex items-center gap-2 text-sm">
+                              <input
+                                type="checkbox"
+                                checked={edit.compartilhados.includes(p.id)}
+                                onChange={(e) =>
+                                  setEdit({
+                                    ...edit,
+                                    compartilhados: e.target.checked
+                                      ? [...edit.compartilhados, p.id]
+                                      : edit.compartilhados.filter((id) => id !== p.id),
+                                  })
+                                }
+                              />
+                              {p.nome_completo || "Perfil sem nome"}
+                              {!p.ativo && (
+                                <span className="text-xs text-muted-foreground">(inativo)</span>
+                              )}
+                            </label>
+                          ))
+                        );
+                      })()
+                    )}
+                  </fieldset>
+                ) : (
+                  <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground sm:col-span-2">
+                    Cliente compartilhado por {nomeMembro(edit.dono ?? "")}. Você pode editar os
+                    dados; excluir e mudar o compartilhamento ficam com quem cadastrou.
+                  </p>
+                )}
               </fieldset>
               {erro && (
                 <p

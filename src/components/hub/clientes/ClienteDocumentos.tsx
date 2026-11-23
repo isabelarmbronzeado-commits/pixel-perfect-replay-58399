@@ -11,13 +11,16 @@ import {
   validarArquivoCliente,
   type DocumentoCliente,
 } from "@/lib/cliente-documentos";
+import { podeExcluirDocumentoCliente } from "@/lib/acesso-privado";
 
 type Documento = DocumentoCliente;
 export function ClienteDocumentos({
   clienteId,
+  donoId,
   onBusyChange,
 }: {
   clienteId: string;
+  donoId?: string;
   onBusyChange?: (busy: boolean) => void;
 }) {
   const banco = bancoDocumentosCliente(supabase);
@@ -192,7 +195,7 @@ export function ClienteDocumentos({
                   <Download className="h-4 w-4" />
                   Baixar
                 </Button>
-                {perfil.data?.profile?.id && (
+                {podeExcluirDocumentoCliente(d, donoId, perfil.data?.profile?.id) && (
                   <Button
                     variant="danger"
                     disabled={busy}
