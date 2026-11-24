@@ -4,6 +4,7 @@ Spec: user-provided brief (pt-BR, BRL, DD/MM/AAAA, America/Sao_Paulo).
 - [x] 2. Login, perfil da administradora e banco (convites de outros advogados: depois)
   - [x] Cadastro de membros pela administradora em Configurações (nome, OAB, telefone).
 - [ ] 3. Clientes e processos
+  - [x] Corrigir erro de confirmação do cadastro de clientes e verificar criação e edição de clientes/processos com dados fictícios.
 - [ ] 4. Prazos e tarefas
 - [ ] 5. Financeiro
 - [ ] 6. Google Agenda (conector oficial)
