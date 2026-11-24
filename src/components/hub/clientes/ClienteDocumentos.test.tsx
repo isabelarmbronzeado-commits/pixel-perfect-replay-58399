@@ -37,7 +37,7 @@ function setup() {
         })
       }
     >
-      <ClienteDocumentos clienteId="cliente" />
+      <ClienteDocumentos clienteId="cliente" donoId="dono" />
     </QueryClientProvider>,
   );
 }
