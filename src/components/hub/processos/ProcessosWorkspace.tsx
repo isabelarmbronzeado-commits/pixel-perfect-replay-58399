@@ -1,5 +1,5 @@
 import { useProfile } from "@/hooks/use-profile";
-import { podeEditarRegistro } from "@/lib/acesso-privado";
+import { podeEditarProcesso, podeEditarRegistro } from "@/lib/acesso-privado";
 import { StatusBadge } from "@/components/hub/StatusBadge";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -307,7 +307,7 @@ export function ProcessosWorkspace({
                         </Button>
                         <Button
                           variant="outline"
-                          disabled={!podeEditarRegistro(p, perfil.data?.profile?.id)}
+                          disabled={!podeEditarProcesso(p, perfil.data?.profile?.id)}
                           aria-label={`Editar ${p.titulo}`}
                           onClick={() => {
                             setAberto(null);
@@ -320,7 +320,7 @@ export function ProcessosWorkspace({
                           <Button
                             variant="outline"
                             disabled={
-                              reabrir.isPending || !podeEditarRegistro(p, perfil.data?.profile?.id)
+                              reabrir.isPending || !podeEditarProcesso(p, perfil.data?.profile?.id)
                             }
                             aria-label={`Reabrir ${p.titulo}`}
                             onClick={() =>

@@ -172,12 +172,13 @@ export function ProcessoEditor({
                 </div>
               )}
             </fieldset>
+            {(!processo || processo.proprietario_id === perfil?.profile?.id) && (
             <fieldset className="rounded-md border border-border p-3 sm:col-span-2">
               <legend className="px-1 text-sm font-medium">Compartilhar com</legend>
               <p className="mb-2 text-xs text-muted-foreground">
                 Os participantes poderão consultar este processo e seus documentos, prazos,
-                financeiro e compromissos. A pasta geral do cliente permanece privada. Somente você
-                poderá editar e alterar o compartilhamento.
+                financeiro e compromissos, e também editar os dados, andamentos e documentos. A pasta
+                geral do cliente permanece privada. Somente você altera o compartilhamento e exclui.
               </p>
               {opcoes.data?.pessoas
                 .filter((p) => p.ativo && p.id !== perfil?.profile?.id)
@@ -203,6 +204,7 @@ export function ProcessoEditor({
                 </p>
               )}
             </fieldset>
+            )}
             <Field label="Parte contrária">
               <input
                 maxLength={250}

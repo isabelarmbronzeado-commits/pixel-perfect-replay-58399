@@ -73,3 +73,9 @@ export const podeExcluirDocumentoCliente = (
 /** Só a dona escolhe com quem o cliente é compartilhado (cliente novo: quem está cadastrando). */
 export const podeCompartilharCliente = (donoId: string | undefined, userId: string | undefined) =>
   !!userId && (donoId === undefined || donoId === userId);
+
+/** Dona ou pessoa com quem o processo foi compartilhado podem editar dados, andamentos e documentos. */
+export const podeEditarProcesso = (
+  p: { proprietario_id?: string; participantes?: string[] | null },
+  userId?: string,
+) => !!userId && (p.proprietario_id === userId || !!p.participantes?.includes(userId));

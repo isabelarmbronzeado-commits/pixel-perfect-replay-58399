@@ -6,14 +6,17 @@ import { supabase } from "@/integrations/supabase/client";
 import { useProfile } from "@/hooks/use-profile";
 import { Button } from "@/components/hub/forms";
 import { formatarData } from "@/lib/documento";
+import { podeExcluirDocumentoCliente } from "@/lib/acesso-privado";
 import type { Tables } from "@/integrations/supabase/types";
 
 type Documento = Tables<"processo_documentos">;
 export function ProcessoDocumentos({
   processoId,
+  donoId,
   readOnly = false,
 }: {
   processoId: string;
+  donoId?: string | undefined;
   readOnly?: boolean;
 }) {
   const qc = useQueryClient();
@@ -178,7 +181,8 @@ export function ProcessoDocumentos({
                   <Download className="h-4 w-4" />
                   Baixar
                 </Button>
-                {!readOnly && perfil.data?.profile?.id && (
+                {!readOnly &&
+                  podeExcluirDocumentoCliente(d, donoId, perfil.data?.profile?.id) && (
                   <Button
                     variant="danger"
                     disabled={remover.isPending || upload.isPending}

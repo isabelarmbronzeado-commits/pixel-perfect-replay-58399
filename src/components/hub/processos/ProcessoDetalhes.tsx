@@ -1,5 +1,5 @@
 import { useProfile } from "@/hooks/use-profile";
-import { bancoPrivado, podeEditarRegistro } from "@/lib/acesso-privado";
+import { bancoPrivado, podeEditarProcesso, podeEditarRegistro } from "@/lib/acesso-privado";
 import { StatusBadge } from "@/components/hub/StatusBadge";
 import { AgendaWorkspace } from "@/components/hub/agenda/AgendaWorkspace";
 import { useState, type FormEvent } from "react";
@@ -30,7 +30,10 @@ export function ProcessoDetalhes({
   onEdit: () => void;
 }) {
   const perfil = useProfile();
-  const readOnly = !podeEditarRegistro(p, perfil.data?.profile?.id);
+  const usuario = perfil.data?.profile?.id;
+  const dono = podeEditarRegistro(p, usuario);
+  const readOnly = !dono;
+  const podeEditar = podeEditarProcesso(p, usuario);
   const [aba, setAba] = useState("resumo");
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -89,19 +92,21 @@ export function ProcessoDetalhes({
               </p>
             </div>
             <div>
-              {readOnly ? (
+              {!podeEditar ? (
                 <p className="text-sm text-muted-foreground">
                   Compartilhado para consulta. Somente o proprietário pode editar.
                 </p>
               ) : (
-                <Button onClick={onEdit}>Editar processo / compartilhamento</Button>
+                <Button onClick={onEdit}>
+                  {dono ? "Editar processo / compartilhamento" : "Editar processo"}
+                </Button>
               )}
             </div>
           </>
         ) : aba === "histórico" ? (
-          <Historico processoId={p.id} readOnly={readOnly} />
+          <Historico processoId={p.id} readOnly={!podeEditar} />
         ) : aba === "documentos" ? (
-          <ProcessoDocumentos processoId={p.id} readOnly={readOnly} />
+          <ProcessoDocumentos processoId={p.id} donoId={p.proprietario_id} readOnly={!podeEditar} />
         ) : aba === "prazos" ? (
           <PrazosWorkspace processoId={p.id} readOnly={readOnly} />
         ) : aba === "compromissos" ? (

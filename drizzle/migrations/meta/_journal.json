@@ -120,6 +120,20 @@
       "when": 1795563308235,
       "tag": "0016_corrige_leitura_cliente_recem_criado",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795564183864,
+      "tag": "0017_editar_processos_compartilhados",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795564258952,
+      "tag": "0018_editar_processos_compartilhados_check",
+      "breakpoints": true
     }
   ]
 }

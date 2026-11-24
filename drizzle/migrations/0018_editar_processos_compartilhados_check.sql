@@ -1,0 +1,1 @@
+ALTER POLICY privado_processo_update ON public.processos WITH CHECK (public.is_active_member(auth.uid()) AND (proprietario_id = auth.uid() OR public.hub_pode_processo(id)));
