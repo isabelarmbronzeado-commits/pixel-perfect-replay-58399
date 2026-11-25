@@ -78,19 +78,30 @@ export function formularioProcesso(p?: Processo): FormProcesso {
     responsavel_id: p?.responsavel_id ?? "",
     status: p?.status ?? "em_andamento",
     data_distribuicao: p?.data_distribuicao ?? "",
-    valor_causa: p?.valor_causa?.toString() ?? "",
+    valor_causa: numeroParaBRL(p?.valor_causa),
     observacoes: p?.observacoes ?? "",
     clientes: p?.processo_clientes.map((v) => v.cliente_id) ?? [],
   };
+}
+/** Converte "100.000,00", "100000,5" ou "1500" em número; null se inválido. */
+export function brlParaNumero(texto: string): number | null {
+  const t = texto.replace(/[R$\s]/g, "");
+  if (!t) return null;
+  if (!/^\d{1,3}(\.\d{3})*(,\d{1,2})?$|^\d+(,\d{1,2})?$/.test(t)) return null;
+  const n = Number(t.replace(/\./g, "").replace(",", "."));
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+export function numeroParaBRL(n: number | null | undefined): string {
+  if (n === null || n === undefined) return "";
+  return n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 export function validarProcesso(v: FormProcesso): string | null {
   if (!v.titulo.trim()) return "Informe o título ou a identificação interna do processo.";
   if (!v.clientes.length) return "Selecione pelo menos um cliente.";
   if (
-    v.valor_causa &&
-    (!Number.isFinite(Number(v.valor_causa)) ||
-      Number(v.valor_causa) < 0 ||
-      Number(v.valor_causa) > 999999999999.99)
+    v.valor_causa.trim() &&
+    (brlParaNumero(v.valor_causa) === null ||
+      (brlParaNumero(v.valor_causa) as number) > 999999999999.99)
   )
     return "Informe um valor da causa válido, igual ou maior que zero.";
   if (!Object.hasOwn(STATUS, v.status)) return "Selecione um status válido.";

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  brlParaNumero,
   estaArquivado,
   filtrarProcessos,
   filtrosVazios,
@@ -59,11 +60,18 @@ describe("Listagens do escritório", () => {
   });
   it("preserva zero monetário e clientes ao editar, exige vínculo e recusa valores inválidos", () => {
     const v = formularioProcesso(processo("a", { valor_causa: 0 }));
-    expect(v.valor_causa).toBe("0");
+    expect(v.valor_causa).toBe("0,00");
     expect(v.clientes).toEqual(["cliente"]);
     expect(validarProcesso(v)).toBeNull();
     expect(validarProcesso({ ...v, clientes: [] })).toContain("cliente");
-    for (const valor_causa of ["-1", "NaN", "Infinity", "1000000000000"])
+    for (const valor_causa of ["-1", "NaN", "Infinity", "1.000.000.000.000,00", "10.00.0"])
       expect(validarProcesso({ ...v, valor_causa })).toContain("valor");
+  });
+});
+
+describe("valor da causa em formato brasileiro", () => {
+  it("aceita 100.000,00 como cem mil reais", () => {
+    expect(brlParaNumero("100.000,00")).toBe(100000);
+    expect(brlParaNumero("1500,5")).toBe(1500.5);
   });
 });

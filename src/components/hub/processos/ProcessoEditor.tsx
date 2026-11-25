@@ -10,6 +10,8 @@ import { useProfile } from "@/hooks/use-profile";
 import {
   STATUS,
   formularioProcesso,
+  brlParaNumero,
+  numeroParaBRL,
   validarProcesso,
   erroSalvarProcesso,
   type Processo,
@@ -46,7 +48,9 @@ export function ProcessoEditor({
   const opcoes = useOpcoesProcesso();
   const salvar = useMutation({
     mutationFn: async () => {
-      const { clientes, ...campos } = v;
+      const { clientes, ...resto } = v;
+      const n = brlParaNumero(resto.valor_causa);
+      const campos = { ...resto, valor_causa: n === null ? "" : n.toFixed(2) };
       const { data, error } = await bancoPrivado(supabase).rpc("salvar_processo_compartilhado", {
         // SQL uses NULL to create a process; generated RPC types omit nullability.
         p_id: (processo?.id ?? null) as unknown as string,
@@ -269,13 +273,15 @@ export function ProcessoEditor({
             </Field>
             <Field label="Valor da causa (R$)">
               <input
-                type="number"
-                min="0"
-                max="999999999999.99"
-                step="0.01"
+                inputMode="decimal"
+                placeholder="100.000,00"
                 className={inputCls}
                 value={v.valor_causa}
-                onChange={(e) => set("valor_causa", e.target.value)}
+                onChange={(e) => set("valor_causa", e.target.value.replace(/[^\d.,]/g, ""))}
+                onBlur={() => {
+                  const n = brlParaNumero(v.valor_causa);
+                  if (n !== null) set("valor_causa", numeroParaBRL(n));
+                }}
               />
             </Field>
             <Field label="Objeto / resumo / observações" className="sm:col-span-2">
